@@ -7,10 +7,19 @@ import {
   AutoRule,
   Buckets,
   BucketSplit,
-  SelfTaxRule,
   BucketKey,
 } from "@/types";
 import { isoDateString, getDaysBetween, parseISODate } from "@/utils/currency";
+import {
+  TransactionChanges,
+  applyExpense,
+  applyIncome,
+  applyVaultMove,
+  isRuleDue,
+  removeTransaction,
+  updateTransaction,
+} from "@/utils/finance";
+import { parseBackup } from "@/utils/backup";
 import { exportWalletPDF } from "@/utils/pdfExport";
 
 const STORAGE_KEY = "flowwallet_v1";
@@ -18,98 +27,6 @@ const STORAGE_KEY = "flowwallet_v1";
 function generateId(): string {
   return `${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
 }
-
-const DEFAULT_STATE: WalletState = {
-  buckets: {
-    needs: 20000,
-    spend: 12000,
-    savings: 8000,
-  },
-  bucketSplit: {
-    needs: 50,
-    spend: 30,
-    savings: 20,
-  },
-  transactions: [
-    {
-      id: generateId(),
-      date: isoDateString(new Date(Date.now() - 86400000 * 2)),
-      type: "income",
-      category: "Salary",
-      note: "Monthly Salary",
-      amount: 40000,
-      bucket: "needs",
-      isAuto: false,
-    },
-    {
-      id: generateId(),
-      date: isoDateString(new Date(Date.now() - 86400000 * 1)),
-      type: "expense",
-      category: "Food",
-      note: "Lunch",
-      amount: -120,
-      bucket: "spend",
-      isAuto: false,
-    },
-    {
-      id: generateId(),
-      date: isoDateString(new Date(Date.now() - 86400000 * 1)),
-      type: "expense",
-      category: "Transport",
-      note: "Petrol",
-      amount: -200,
-      bucket: "spend",
-      isAuto: false,
-    },
-    {
-      id: generateId(),
-      date: isoDateString(new Date()),
-      type: "expense",
-      category: "Tea/Coffee",
-      note: "Morning Tea",
-      amount: -20,
-      bucket: "spend",
-      isAuto: false,
-    },
-  ],
-  autoRules: [
-    {
-      id: generateId(),
-      name: "Rent",
-      amount: 8000,
-      frequency: "monthly",
-      dayOfMonth: 1,
-      bucket: "needs",
-      enabled: true,
-    },
-    {
-      id: generateId(),
-      name: "Wi-Fi",
-      amount: 799,
-      frequency: "monthly",
-      dayOfMonth: 5,
-      bucket: "needs",
-      enabled: true,
-    },
-    {
-      id: generateId(),
-      name: "Daily Travel",
-      amount: 100,
-      frequency: "daily",
-      bucket: "spend",
-      enabled: true,
-    },
-  ],
-  selfTaxRule: {
-    enabled: true,
-    triggerCategory: "Food Delivery / Junk",
-    penaltyAmount: 100,
-    targetBucket: "savings",
-  },
-  monthlyIncome: 40000,
-  currency: "INR",
-  lastCheckedDate: isoDateString(new Date()),
-};
 
 const EMPTY_STATE: WalletState = {
   buckets: {
@@ -131,20 +48,21 @@ const EMPTY_STATE: WalletState = {
     targetBucket: "savings",
   },
   monthlyIncome: 0,
+  minSavingsTarget: 0,
   currency: "INR",
   lastCheckedDate: isoDateString(new Date()),
 };
 
 function loadState(): WalletState {
-  if (typeof window === "undefined") return DEFAULT_STATE;
+  if (typeof window === "undefined") return EMPTY_STATE;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_STATE;
+    if (!raw) return EMPTY_STATE;
     const parsed = JSON.parse(raw);
     // Merge to pick up any new default fields
-    return { ...DEFAULT_STATE, ...parsed };
+    return { ...EMPTY_STATE, ...parsed };
   } catch {
-    return DEFAULT_STATE;
+    return EMPTY_STATE;
   }
 }
 
@@ -167,9 +85,10 @@ export interface AutoDeductSummary {
 }
 
 export function useWalletStore() {
-  const [state, setStateRaw] = useState<WalletState>(DEFAULT_STATE);
+  const [state, setStateRaw] = useState<WalletState>(EMPTY_STATE);
   const [loaded, setLoaded] = useState(false);
   const [autoDeductSummaries, setAutoDeductSummaries] = useState<AutoDeductSummary[]>([]);
+  const [today, setToday] = useState(() => isoDateString(new Date()));
   const initialized = useRef(false);
 
   // Load from localStorage on mount
@@ -189,10 +108,21 @@ export function useWalletStore() {
     });
   }, []);
 
-  // Process auto-deductions on load
+  // Notice a new day (or month) even if the installed app was never closed
+  useEffect(() => {
+    const check = () => setToday(isoDateString(new Date()));
+    check();
+    const timer = setInterval(check, 60000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, []);
+
+  // Process auto-deductions on load and whenever the day changes
   useEffect(() => {
     if (!loaded) return;
-    const today = isoDateString(new Date());
     if (state.lastCheckedDate === today) return;
 
     const missedDates = getDaysBetween(state.lastCheckedDate, today);
@@ -204,19 +134,9 @@ export function useWalletStore() {
 
     for (const dateStr of missedDates) {
       const date = parseISODate(dateStr);
-      const dayOfMonth = date.getDate();
 
       for (const rule of state.autoRules) {
-        if (!rule.enabled) continue;
-
-        let shouldDeduct = false;
-        if (rule.frequency === "daily") {
-          shouldDeduct = true;
-        } else if (rule.frequency === "monthly" && rule.dayOfMonth === dayOfMonth) {
-          shouldDeduct = true;
-        }
-
-        if (shouldDeduct) {
+        if (isRuleDue(rule, date)) {
           newTransactions.push({
             id: generateId(),
             date: dateStr,
@@ -257,86 +177,32 @@ export function useWalletStore() {
     } else {
       setState((prev) => ({ ...prev, lastCheckedDate: today }));
     }
-  }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loaded, today]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // --- ACTIONS ---
 
   const addIncome = useCallback(
-    (amount: number, category: string, note: string) => {
-      setState((prev) => {
-        const split = prev.bucketSplit;
-        const needsAmt = Math.round((amount * split.needs) / 100);
-        const spendAmt = Math.round((amount * split.spend) / 100);
-        const savingsAmt = amount - needsAmt - spendAmt;
-
-        const today = isoDateString(new Date());
-
-        const incomeTxn: Transaction = {
-          id: generateId(),
-          date: today,
-          type: "income",
-          category,
-          note: note || category,
-          amount,
-          bucket: "spend",
-        };
-
-        return {
-          ...prev,
-          buckets: {
-            needs: prev.buckets.needs + needsAmt,
-            spend: prev.buckets.spend + spendAmt,
-            savings: prev.buckets.savings + savingsAmt,
-          },
-          transactions: [...prev.transactions, incomeTxn],
-          monthlyIncome: amount,
-        };
-      });
+    (amount: number, category: string, note: string, date?: string) => {
+      setState((prev) => applyIncome(prev, amount, category, note, date));
     },
     [setState]
   );
 
   const addExpense = useCallback(
-    (amount: number, category: string, note: string, bucket: BucketKey = "spend") => {
-      setState((prev) => {
-        const today = isoDateString(new Date());
-        const newTxns: Transaction[] = [
-          {
-            id: generateId(),
-            date: today,
-            type: "expense",
-            category,
-            note,
-            amount: -amount,
-            bucket,
-          },
-        ];
-        const newBuckets = { ...prev.buckets, [bucket]: prev.buckets[bucket] - amount };
-
-        // Self-tax check
-        const selfTax = prev.selfTaxRule;
-        if (selfTax.enabled && category === selfTax.triggerCategory && selfTax.penaltyAmount > 0) {
-          newTxns.push({
-            id: generateId(),
-            date: today,
-            type: "self-tax",
-            category: "Self-Tax Penalty",
-            note: `Self-tax → Vault`,
-            amount: -selfTax.penaltyAmount,
-            bucket,
-          });
-          // Move penalty from source bucket to target savings bucket
-          newBuckets[bucket] = newBuckets[bucket] - selfTax.penaltyAmount;
-          newBuckets[selfTax.targetBucket] = newBuckets[selfTax.targetBucket] + selfTax.penaltyAmount;
-        }
-
-        return {
-          ...prev,
-          buckets: newBuckets,
-          transactions: [...prev.transactions, ...newTxns],
-        };
-      });
+    (amount: number, category: string, note: string, bucket?: BucketKey, date?: string) => {
+      setState((prev) => applyExpense(prev, amount, category, note, bucket, date));
     },
+    [setState]
+  );
+
+  const editTransaction = useCallback(
+    (id: string, changes: TransactionChanges) =>
+      setState((prev) => updateTransaction(prev, id, changes)),
+    [setState]
+  );
+
+  const deleteTransaction = useCallback(
+    (id: string) => setState((prev) => removeTransaction(prev, id)),
     [setState]
   );
 
@@ -401,9 +267,15 @@ export function useWalletStore() {
     [setState]
   );
 
-  const updateSelfTaxRule = useCallback(
-    (rule: SelfTaxRule) => {
-      setState((prev) => ({ ...prev, selfTaxRule: rule }));
+  /** A limit of 0 removes it. */
+  const setCategoryLimit = useCallback(
+    (category: string, limit: number) => {
+      setState((prev) => {
+        const categoryLimits = { ...prev.categoryLimits };
+        if (limit > 0) categoryLimits[category] = limit;
+        else delete categoryLimits[category];
+        return { ...prev, categoryLimits };
+      });
     },
     [setState]
   );
@@ -417,51 +289,38 @@ export function useWalletStore() {
     a.download = `flowwallet-backup-${isoDateString(new Date())}.json`;
     a.click();
     URL.revokeObjectURL(url);
-  }, [state]);
+    setState((prev) => ({ ...prev, lastBackupDate: isoDateString(new Date()) }));
+  }, [state, setState]);
 
   const exportPDF = useCallback(() => {
     exportWalletPDF(state);
   }, [state]);
 
   const transferToVault = useCallback(
+    (amount: number) => setState((prev) => applyVaultMove(prev, amount, "deposit")),
+    [setState]
+  );
+
+  const withdrawFromVault = useCallback(
+    (amount: number) => setState((prev) => applyVaultMove(prev, amount, "withdraw")),
+    [setState]
+  );
+
+  const updateMinSavingsTarget = useCallback(
     (amount: number) => {
-      if (amount <= 0) return;
-      setState((prev) => {
-        const available = Math.max(0, prev.buckets.spend);
-        const moveAmt = Math.min(amount, available);
-        if (moveAmt <= 0) return prev;
-        const today = isoDateString(new Date());
-        const tx: Transaction = {
-          id: generateId(),
-          date: today,
-          type: "expense",
-          category: "Vault Transfer",
-          note: "Moved to Vault",
-          amount: -moveAmt,
-          bucket: "spend",
-        };
-        return {
-          ...prev,
-          buckets: {
-            ...prev.buckets,
-            spend: prev.buckets.spend - moveAmt,
-            savings: prev.buckets.savings + moveAmt,
-          },
-          transactions: [...prev.transactions, tx],
-        };
-      });
+      setState((prev) => ({ ...prev, minSavingsTarget: Math.max(0, amount) }));
     },
     [setState]
   );
 
+  /** Replaces everything with the backup. Returns false, changing nothing, if it isn't one. */
   const importBackup = useCallback(
-    (json: string) => {
-      try {
-        const parsed = JSON.parse(json);
-        setState(() => ({ ...DEFAULT_STATE, ...parsed }));
-      } catch {
-        alert("Invalid backup file");
-      }
+    (json: string): boolean => {
+      const backup = parseBackup(json);
+      if (!backup) return false;
+      setAutoDeductSummaries([]);
+      setState(() => ({ ...EMPTY_STATE, ...backup }));
+      return true;
     },
     [setState]
   );
@@ -485,15 +344,19 @@ export function useWalletStore() {
     dismissAutoDeductSummaries,
     addIncome,
     addExpense,
+    editTransaction,
+    deleteTransaction,
     addAutoRule,
     updateAutoRule,
     deleteAutoRule,
     updateBucketSplit,
     rebalanceBuckets,
-    updateSelfTaxRule,
+    setCategoryLimit,
     exportBackup,
     exportPDF,
     transferToVault,
+    withdrawFromVault,
+    updateMinSavingsTarget,
     importBackup,
     resetToDefaults,
   };

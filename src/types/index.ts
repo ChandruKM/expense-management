@@ -14,7 +14,7 @@ export interface BucketSplit {
   savings: number;  // percentage 0-100
 }
 
-export type TransactionType = "income" | "expense" | "auto" | "self-tax";
+export type TransactionType = "income" | "expense" | "auto" | "self-tax" | "transfer";
 
 export interface Transaction {
   id: string;
@@ -26,6 +26,8 @@ export interface Transaction {
   bucket: BucketKey;
   isAuto?: boolean;
   ruleId?: string;
+  allocation?: Buckets; // how an income was split across pockets
+  linkedTo?: string; // self-tax rows: the expense that triggered them
 }
 
 export type AutoRuleFrequency = "monthly" | "daily";
@@ -59,44 +61,20 @@ export interface WalletState {
   // Auto-deduct rules
   autoRules: AutoRule[];
 
-  // Self-tax rule
+  // Retired feature: only used to undo self-tax entries already in the history
   selfTaxRule: SelfTaxRule;
 
   // Settings
   monthlyIncome: number;
+  categoryLimits?: Record<string, number>; // monthly spending limit per category
+  lastBackupDate?: string; // YYYY-MM-DD
+  minSavingsTarget: number; // 0 = no target set
   currency: string; // "INR"
   lastCheckedDate: string; // ISO date string YYYY-MM-DD
 }
-
-export interface QuickChip {
-  label: string;
-  category: string;
-  amount: number;
-}
-
-export const DEFAULT_QUICK_CHIPS: QuickChip[] = [
-  { label: "Tea ☕", category: "Tea/Coffee", amount: 20 },
-  { label: "Lunch 🍱", category: "Food", amount: 120 },
-  { label: "Petrol ⛽", category: "Transport", amount: 200 },
-  { label: "Groceries 🛒", category: "Groceries", amount: 500 },
-  { label: "Swiggy 🛵", category: "Food Delivery / Junk", amount: 250 },
-  { label: "Rickshaw 🛺", category: "Transport", amount: 50 },
-];
 
 export const BUCKET_LABELS: Record<BucketKey, string> = {
   needs: "Fixed Bills / Needs",
   spend: "Daily Safe-to-Spend",
   savings: "Locked Savings Vault",
-};
-
-export const BUCKET_ICONS: Record<BucketKey, string> = {
-  needs: "🏠",
-  spend: "💳",
-  savings: "🔒",
-};
-
-export const BUCKET_COLORS: Record<BucketKey, string> = {
-  needs: "text-blue-400",
-  spend: "text-emerald-400",
-  savings: "text-violet-400",
 };

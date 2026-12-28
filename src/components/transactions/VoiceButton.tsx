@@ -4,8 +4,8 @@ import { useState, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Mic, MicOff, X } from "lucide-react";
 
-interface VoiceDeductButtonProps {
-  onDeduct: (amount: number, category: string, note: string) => void;
+interface VoiceButtonProps {
+  onResult: (amount: number, category: string, note: string) => void;
 }
 
 interface MySpeechRecognition extends EventTarget {
@@ -66,7 +66,7 @@ function parseVoiceInput(text: string): { amount: number; category: string; note
   if (isNaN(amount) || amount <= 0) return null;
 
   const lower = text.toLowerCase();
-  let category = "Expense";
+  let category = "Other";
   for (const [keyword, cat] of Object.entries(CATEGORY_KEYWORDS)) {
     if (lower.includes(keyword)) {
       category = cat;
@@ -77,7 +77,7 @@ function parseVoiceInput(text: string): { amount: number; category: string; note
   return { amount, category, note: text };
 }
 
-export function VoiceDeductButton({ onDeduct }: VoiceDeductButtonProps) {
+export function VoiceButton({ onResult }: VoiceButtonProps) {
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [status, setStatus] = useState<"idle" | "listening" | "parsed" | "error">("idle");
@@ -120,7 +120,7 @@ export function VoiceDeductButton({ onDeduct }: VoiceDeductButtonProps) {
       if (parsed) {
         updateStatus("parsed");
         setTimeout(() => {
-          onDeduct(parsed.amount, parsed.category, parsed.note);
+          onResult(parsed.amount, parsed.category, parsed.note);
           updateStatus("idle");
           setTranscript("");
           setIsListening(false);
@@ -155,7 +155,7 @@ export function VoiceDeductButton({ onDeduct }: VoiceDeductButtonProps) {
     };
 
     recognition.start();
-  }, [onDeduct]);
+  }, [onResult]);
 
   const stopListening = useCallback(() => {
     recognitionRef.current?.stop();
@@ -177,8 +177,8 @@ export function VoiceDeductButton({ onDeduct }: VoiceDeductButtonProps) {
     <div className="relative">
       <button
         onClick={isListening ? stopListening : startListening}
-        aria-label="Voice Deduct"
-        className={`btn-tap h-12 px-4 rounded-2xl border flex items-center justify-center gap-2 font-semibold text-sm transition-colors ${btnStyle}`}
+        aria-label="Fill in by voice"
+        className={`btn-tap h-11 px-3.5 rounded-xl border flex items-center justify-center gap-2 font-semibold text-sm transition-colors ${btnStyle}`}
       >
         {isListening ? (
           <motion.div
@@ -209,6 +209,7 @@ export function VoiceDeductButton({ onDeduct }: VoiceDeductButtonProps) {
           >
             <span>{transcript}</span>
             <button
+              aria-label="Dismiss"
               onClick={() => {
                 setTranscript("");
                 updateStatus("idle");

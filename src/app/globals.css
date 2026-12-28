@@ -39,11 +39,12 @@ body {
   }
 
   .surface-card {
-    @apply bg-zinc-900/95 border border-zinc-800/80 rounded-3xl;
+    @apply bg-zinc-900 border border-zinc-800/80 rounded-2xl;
   }
 
-  .surface-inset {
-    @apply bg-zinc-900/80 border border-zinc-800/70 rounded-2xl;
+  .field {
+    @apply w-full min-w-0 bg-zinc-950 border border-zinc-800 text-white text-base rounded-xl px-3 py-2.5 outline-none transition-colors placeholder:text-zinc-500 focus:border-emerald-500/70;
+    color-scheme: dark;
   }
 
   .btn-tap {
@@ -68,17 +69,18 @@ body {
   overflow-y: auto;
 }
 
-@keyframes wave {
-  0% { transform: translateX(0); }
-  100% { transform: translateX(-50%); }
+button:focus-visible {
+  outline: 2px solid #34d399;
+  outline-offset: 2px;
 }
 
-.wave-anim {
-  animation: wave 4s linear infinite;
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
-
-.wave-anim-slow {
-  animation: wave 6.5s linear infinite;
+input[type="number"] {
+  -moz-appearance: textfield;
 }
 
 /* Custom iOS-style range slider */

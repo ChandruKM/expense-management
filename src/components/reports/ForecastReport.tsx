@@ -12,11 +12,11 @@ import {
 } from "lucide-react";
 import { AutoRule, Buckets, BucketKey } from "@/types";
 import { formatINR, isoDateString } from "@/utils/currency";
+import { getDueDates, isRuleDue } from "@/utils/finance";
 
-interface ForecastTabProps {
+interface ForecastReportProps {
   buckets: Buckets;
   autoRules: AutoRule[];
-  monthlyIncome: number;
 }
 
 const BUCKET_META: Record<
@@ -42,15 +42,9 @@ function simulateFuture(
     const date = new Date();
     date.setDate(date.getDate() + i);
     const dateStr = isoDateString(date);
-    const dayOfMonth = date.getDate();
 
     for (const rule of rules) {
-      if (!rule.enabled) continue;
-      if (rule.frequency === "daily") {
-        cur[rule.bucket] = cur[rule.bucket] - rule.amount;
-      } else if (rule.frequency === "monthly" && rule.dayOfMonth === dayOfMonth) {
-        cur[rule.bucket] = cur[rule.bucket] - rule.amount;
-      }
+      if (isRuleDue(rule, date)) cur[rule.bucket] -= rule.amount;
     }
 
     const total = cur.needs + cur.spend + cur.savings;
@@ -59,7 +53,7 @@ function simulateFuture(
   return results;
 }
 
-export function ForecastTab({ buckets, autoRules }: ForecastTabProps) {
+export function ForecastReport({ buckets, autoRules }: ForecastReportProps) {
   const [sliderDays, setSliderDays] = useState(14);
 
   const forecast = useMemo(
@@ -123,7 +117,7 @@ export function ForecastTab({ buckets, autoRules }: ForecastTabProps) {
   return (
     <div className="space-y-4">
       {/* 1. Hero Forecast & Interactive Chart Card */}
-      <div className="rounded-3xl bg-gradient-to-br from-zinc-900 via-zinc-900 to-zinc-950 border border-zinc-800/90 p-5 shadow-xl shadow-black/40 space-y-4">
+      <div className="surface-card p-5 space-y-4">
         {/* Top Row: Date + Runway Badge */}
         <div className="flex items-center justify-between gap-2">
           <div className="text-xs font-medium text-zinc-400">
@@ -146,7 +140,7 @@ export function ForecastTab({ buckets, autoRules }: ForecastTabProps) {
         {/* Big Projected Value + Delta */}
         <div className="flex items-baseline justify-between gap-2">
           <div
-            className={`text-4xl font-bold tracking-tight tabular-nums ${
+            className={`text-3xl font-bold tracking-tight tabular-nums ${
               selectedDay.total < 0 ? "text-red-400" : "text-white"
             }`}
           >
@@ -256,7 +250,7 @@ export function ForecastTab({ buckets, autoRules }: ForecastTabProps) {
       </div>
 
       {/* 2. Unified 3-Bucket Projection Strip */}
-      <div className="surface-inset overflow-hidden">
+      <div className="surface-card overflow-hidden">
         <div className="h-1 w-full bg-zinc-800 flex">
           {bucketKeys.map((key) => {
             const w =
@@ -304,20 +298,9 @@ export function ForecastTab({ buckets, autoRules }: ForecastTabProps) {
           <div className="text-xs font-semibold text-zinc-400 px-1">
             Upcoming in {sliderDays}d
           </div>
-          <div className="surface-inset divide-y divide-zinc-800/60 overflow-hidden">
+          <div className="surface-card divide-y divide-zinc-800/60 overflow-hidden">
             {activeRules.map((rule) => {
-              const count =
-                rule.frequency === "daily"
-                  ? sliderDays
-                  : (() => {
-                      let c = 0;
-                      for (let i = 1; i <= sliderDays; i++) {
-                        const d = new Date();
-                        d.setDate(d.getDate() + i);
-                        if (d.getDate() === rule.dayOfMonth) c++;
-                      }
-                      return c;
-                    })();
+              const count = getDueDates(rule, sliderDays).length;
               if (count === 0) return null;
               const isMonthly = rule.frequency === "monthly";
               return (
@@ -351,8 +334,8 @@ export function ForecastTab({ buckets, autoRules }: ForecastTabProps) {
           </div>
         </div>
       ) : (
-        <div className="surface-inset text-center py-4 text-zinc-500 text-xs">
-          No active auto-deduct rules
+        <div className="surface-card text-center py-4 text-zinc-500 text-xs">
+          No bills added yet
         </div>
       )}
     </div>

@@ -46,7 +46,7 @@ export function BucketCards({ buckets }: BucketCardsProps) {
   const positiveTotal = keys.reduce((s, k) => s + Math.max(0, buckets[k]), 0);
 
   return (
-    <div className="surface-inset overflow-hidden">
+    <div className="surface-card overflow-hidden">
       {/* Top 3-Color Ratio Strip */}
       <div className="h-1 w-full bg-zinc-800 flex">
         {keys.map((key) => {
