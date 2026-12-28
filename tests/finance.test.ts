@@ -5,6 +5,7 @@ import {
   applyExpense,
   applyIncome,
   applyVaultMove,
+  clearTransactions,
   getBudget,
   getBudgetForDays,
   getCategoryLimits,
@@ -316,4 +317,22 @@ test("moving an old wallet over keeps every rupee and every entry", () => {
 
 test("backups from the older version still restore", () => {
   assert.deepEqual(parseBackup(JSON.stringify(OLD_WALLET)), migrateWallet(OLD_WALLET));
+});
+
+test("a new wallet is completely empty", () => {
+  const s = emptyWallet();
+  assert.deepEqual([s.buckets, s.transactions, s.autoRules], [{ spend: 0, savings: 0 }, [], []]);
+});
+
+test("clearing transactions zeroes the money but keeps the setup", () => {
+  const s = clearTransactions(applyIncome(migrateWallet(OLD_WALLET), 500, "Salary", ""));
+  assert.deepEqual([totalOf(s.buckets), s.transactions.length], [0, 0]);
+  assert.deepEqual([s.autoRules.length, s.minSavingsTarget], [1, 500]);
+});
+
+test("deleting several entries at once leaves only the rest counted", () => {
+  let s = applyIncome(wallet(), 1000, "Salary", "");
+  for (const n of [10, 20, 30]) s = applyExpense(s, n, "Food", "");
+  s = s.transactions.slice(1, 3).map((t) => t.id).reduce(removeTransaction, s);
+  assert.equal(totalOf(s.buckets), 970);
 });

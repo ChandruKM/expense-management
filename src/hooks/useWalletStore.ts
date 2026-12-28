@@ -13,6 +13,7 @@ import {
   applyExpense,
   applyIncome,
   applyVaultMove,
+  clearTransactions,
   isRuleDue,
   removeTransaction,
   updateTransaction,
@@ -207,9 +208,17 @@ export function useWalletStore() {
     [setStateWithUndo]
   );
 
-  const deleteTransaction = useCallback(
-    (id: string) =>
-      setStateWithUndo("Transaction deleted", (prev) => removeTransaction(prev, id)),
+  const deleteTransactions = useCallback(
+    (ids: string[]) =>
+      setStateWithUndo(
+        ids.length === 1 ? "Transaction deleted" : `${ids.length} transactions deleted`,
+        (prev) => ids.reduce(removeTransaction, prev)
+      ),
+    [setStateWithUndo]
+  );
+
+  const deleteAllTransactions = useCallback(
+    () => setStateWithUndo("All transactions deleted", clearTransactions),
     [setStateWithUndo]
   );
 
@@ -315,8 +324,8 @@ export function useWalletStore() {
   const resetToDefaults = useCallback(() => {
     setAutoDeductSummaries([]);
     localStorage.removeItem(OLD_COPY_KEY);
-    setState(emptyWallet);
-  }, [setState]);
+    setStateWithUndo("App reset", emptyWallet);
+  }, [setStateWithUndo]);
 
   const dismissAutoDeductSummaries = useCallback(() => {
     setAutoDeductSummaries([]);
@@ -333,7 +342,8 @@ export function useWalletStore() {
     addIncome,
     addExpense,
     editTransaction,
-    deleteTransaction,
+    deleteTransactions,
+    deleteAllTransactions,
     addAutoRule,
     updateAutoRule,
     deleteAutoRule,

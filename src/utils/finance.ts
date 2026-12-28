@@ -160,6 +160,11 @@ export function removeTransaction(state: WalletState, id: string): WalletState {
     .reduce((s, t) => removeTransaction(s, t.id), next);
 }
 
+/** Starts the money over from zero, keeping bills, budgets and other settings. */
+export function clearTransactions(state: WalletState): WalletState {
+  return { ...state, buckets: { spend: 0, savings: 0 }, transactions: [] };
+}
+
 export interface TransactionChanges {
   amount: number; // always positive
   category: string;

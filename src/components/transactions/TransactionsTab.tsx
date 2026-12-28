@@ -13,6 +13,7 @@ import { shortCategory, transactionTitle } from "./categories";
 interface TransactionsTabProps {
   state: WalletState;
   onSelect: (tx: Transaction) => void;
+  onDelete: (ids: string[]) => void;
 }
 
 type TypeFilter = "all" | "expense" | "income" | "transfer";
@@ -24,12 +25,13 @@ const TYPES = [
   { id: "transfer", label: "Savings" },
 ] as const;
 
-export function TransactionsTab({ state, onSelect }: TransactionsTabProps) {
+export function TransactionsTab({ state, onSelect, onDelete }: TransactionsTabProps) {
   const { transactions } = state;
   const months = useMemo(() => getMonthlyHistory(state).map((m) => m.month), [state]);
   const [month, setMonth] = useState(months[months.length - 1]);
   const [type, setType] = useState<TypeFilter>("all");
   const [query, setQuery] = useState("");
+  const [picked, setPicked] = useState<string[] | null>(null); // null = not selecting
   const q = query.trim().toLowerCase();
 
   const filtered = useMemo(
@@ -59,6 +61,11 @@ export function TransactionsTab({ state, onSelect }: TransactionsTabProps) {
       color: income < spent ? "text-rose-400" : "text-white",
     },
   ];
+
+  // Only what is on screen can be deleted
+  const chosen = picked && filtered.map((t) => t.id).filter((id) => picked.includes(id));
+  const toggle = (tx: Transaction) =>
+    setPicked((p) => (p!.includes(tx.id) ? p!.filter((id) => id !== tx.id) : [...p!, tx.id]));
 
   const groups: { date: string; items: Transaction[] }[] = [];
   for (const tx of filtered) {
@@ -93,6 +100,48 @@ export function TransactionsTab({ state, onSelect }: TransactionsTabProps) {
         ))}
       </dl>
 
+      {filtered.length > 0 &&
+        (chosen ? (
+          <div className="sticky top-14 lg:top-0 z-20 surface-card flex items-center gap-1 p-1.5 pl-4 bg-zinc-900">
+            <span className="flex-1 text-sm font-semibold text-white tabular-nums">
+              {chosen.length} selected
+            </span>
+            <button
+              onClick={() =>
+                setPicked(chosen.length === filtered.length ? [] : filtered.map((t) => t.id))
+              }
+              className="btn-tap h-10 px-2 text-sm font-semibold whitespace-nowrap text-emerald-400"
+            >
+              {chosen.length === filtered.length ? "Clear" : "Select all"}
+            </button>
+            <button
+              onClick={() => setPicked(null)}
+              className="btn-tap h-10 px-2 text-sm font-semibold whitespace-nowrap text-zinc-300"
+            >
+              Cancel
+            </button>
+            <button
+              disabled={chosen.length === 0}
+              onClick={() => {
+                onDelete(chosen);
+                setPicked(null);
+              }}
+              className="btn-tap h-10 px-4 rounded-xl bg-red-500 disabled:opacity-40 text-white text-sm font-bold"
+            >
+              Delete
+            </button>
+          </div>
+        ) : (
+          <div className="flex justify-end">
+            <button
+              onClick={() => setPicked([])}
+              className="btn-tap h-9 px-2 text-sm font-semibold text-emerald-400"
+            >
+              Select
+            </button>
+          </div>
+        ))}
+
       {groups.length === 0 ? (
         <p className="text-center py-12 text-sm text-zinc-400">
           {q ? "Nothing matches your search" : "No transactions here yet"}
@@ -112,7 +161,12 @@ export function TransactionsTab({ state, onSelect }: TransactionsTabProps) {
               </div>
               <div className="surface-card divide-y divide-zinc-800/70 overflow-hidden">
                 {g.items.map((tx) => (
-                  <TransactionRow key={tx.id} tx={tx} onSelect={onSelect} />
+                  <TransactionRow
+                    key={tx.id}
+                    tx={tx}
+                    onSelect={chosen ? toggle : onSelect}
+                    checked={chosen?.includes(tx.id)}
+                  />
                 ))}
               </div>
             </section>

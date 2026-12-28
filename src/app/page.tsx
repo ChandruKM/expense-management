@@ -97,7 +97,9 @@ export default function Page() {
             onOpen={openTab}
           />
         )}
-        {tab === "transactions" && <TransactionsTab state={state} onSelect={edit} />}
+        {tab === "transactions" && (
+          <TransactionsTab state={state} onSelect={edit} onDelete={wallet.deleteTransactions} />
+        )}
         {tab === "stats" && <StatsTab state={state} />}
         {tab === "budget" && (
           <BudgetTab
@@ -123,6 +125,7 @@ export default function Page() {
             onExportPDF={wallet.exportPDF}
             onExportBackup={wallet.exportBackup}
             onImportBackup={wallet.importBackup}
+            onClear={wallet.deleteAllTransactions}
             onReset={wallet.resetToDefaults}
           />
         )}
@@ -141,7 +144,7 @@ export default function Page() {
         onDeposit={wallet.transferToVault}
         onWithdraw={wallet.withdrawFromVault}
         onEdit={wallet.editTransaction}
-        onDelete={wallet.deleteTransaction}
+        onDelete={(id) => wallet.deleteTransactions([id])}
       />
     </div>
   );
