@@ -12,7 +12,7 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
     <div
       role="group"
       aria-label={label}
-      className="flex gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/80"
+      className="flex gap-1 bg-app p-1 rounded-xl border border-line"
     >
       {options.map((o) => (
         <button
@@ -21,7 +21,7 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
           aria-pressed={value === o.id}
           onClick={() => onChange(o.id)}
           className={`btn-tap flex-1 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
-            value === o.id ? "bg-zinc-800 text-white" : "text-zinc-400"
+            value === o.id ? "bg-brand text-onbrand" : "text-muted"
           }`}
         >
           {o.label}

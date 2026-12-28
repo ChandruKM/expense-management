@@ -17,8 +17,8 @@ import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, transactionTitle } from "./categ
 import { VoiceButton } from "./VoiceButton";
 
 export type EntryKind = "expense" | "income" | "transfer";
-export type Direction = "deposit" | "withdraw";
-export type SheetRequest = { kind: EntryKind; direction?: Direction } | { edit: Transaction };
+type Direction = "deposit" | "withdraw";
+export type SheetRequest = { kind: EntryKind } | { edit: Transaction };
 
 export interface TransactionActions {
   onAddExpense: (a: number, category: string, note: string, date: string) => void;
@@ -68,7 +68,6 @@ export function TransactionSheet({ request, onClose, ...rest }: TransactionSheet
             initialKind={
               "kind" in request ? request.kind : request.edit.amount > 0 ? "income" : "expense"
             }
-            initialDirection={("direction" in request && request.direction) || "deposit"}
             onClose={onClose}
           />
         ))}
@@ -83,7 +82,7 @@ function DeleteButton({ onDelete }: { onDelete: () => void }) {
       type="button"
       onClick={() => (confirming ? onDelete() : setConfirming(true))}
       className={`btn-tap w-full h-11 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 ${
-        confirming ? "bg-red-500 text-white" : "text-red-400"
+        confirming ? "bg-danger text-white" : "text-bad"
       }`}
     >
       <Trash2 size={15} />
@@ -104,12 +103,12 @@ function TransferDetails({
   return (
     <>
       <div>
-        <div className="text-3xl font-bold text-white tabular-nums">{formatINR(tx.amount)}</div>
-        <div className="text-sm text-zinc-400 mt-1">
+        <div className="text-3xl font-bold text-ink tabular-nums">{formatINR(tx.amount)}</div>
+        <div className="text-sm text-muted mt-1">
           {transactionTitle(tx)} · {dayLabel(tx.date)}
         </div>
       </div>
-      <p className="text-xs text-zinc-400">
+      <p className="text-xs text-muted">
         This moved money between your balance and savings, so it isn&apos;t counted as spending.
         Deleting it moves the money back.
       </p>
@@ -127,7 +126,6 @@ interface EntryFormProps extends TransactionActions {
   state: WalletState;
   editing: Transaction | null;
   initialKind: EntryKind;
-  initialDirection: Direction;
   onClose: () => void;
 }
 
@@ -135,7 +133,6 @@ function EntryForm({
   state,
   editing,
   initialKind,
-  initialDirection,
   onClose,
   onAddExpense,
   onAddIncome,
@@ -155,7 +152,7 @@ function EntryForm({
   );
   const [note, setNote] = useState(editing && editing.note !== editing.category ? editing.note : "");
   const [date, setDate] = useState(editing?.date ?? today);
-  const [direction, setDirection] = useState<Direction>(initialDirection);
+  const [direction, setDirection] = useState<Direction>("deposit");
 
   const value = Math.round((parseFloat(amount) || 0) * 100) / 100;
   const income = kind === "income";
@@ -197,8 +194,8 @@ function EntryForm({
     >
       {!editing && <Segmented label="Type" options={KINDS} value={kind} onChange={setKind} />}
 
-      <label className="flex items-center gap-2 border-b border-zinc-700 focus-within:border-emerald-500 pb-2">
-        <span className="text-2xl text-zinc-400">₹</span>
+      <label className="flex items-center gap-2 border-b border-line focus-within:border-brand pb-2">
+        <span className="text-2xl text-muted">₹</span>
         <input
           type="number"
           inputMode="decimal"
@@ -209,7 +206,7 @@ function EntryForm({
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
           placeholder="0"
-          className="w-full min-w-0 bg-transparent text-4xl font-bold text-white outline-none placeholder:text-zinc-600 tabular-nums"
+          className="w-full min-w-0 bg-transparent text-4xl font-bold text-ink outline-none placeholder:text-muted tabular-nums"
         />
         {kind === "expense" && !editing && (
           <VoiceButton
@@ -225,8 +222,8 @@ function EntryForm({
       {kind === "transfer" ? (
         <>
           <Segmented label="Direction" options={DIRECTIONS} value={direction} onChange={setDirection} />
-          <p className={`text-xs tabular-nums ${tooMuch ? "text-amber-300" : "text-zinc-400"}`}>
-            {direction === "deposit" ? "Moves money from your balance into savings." : "Moves money from savings back into your balance."}{" "}
+          <p className={`text-xs tabular-nums ${tooMuch ? "text-warn" : "text-muted"}`}>
+            {direction === "deposit" ? "Your total balance stays the same." : "Makes this money free to spend again."}{" "}
             {formatINR(source)} available.
           </p>
         </>
@@ -242,8 +239,8 @@ function EntryForm({
                   onClick={() => setCategory(c)}
                   className={`btn-tap px-3.5 py-2.5 rounded-xl text-xs font-medium border transition-colors ${
                     category === c
-                      ? "border-emerald-400 bg-emerald-400/10 text-white"
-                      : "border-zinc-800 text-zinc-400"
+                      ? "border-brand bg-brand/10 text-ink"
+                      : "border-line text-muted"
                   }`}
                 >
                   {c}
@@ -256,7 +253,7 @@ function EntryForm({
 
           <div className="grid grid-cols-2 gap-3">
             <label className="space-y-1.5 min-w-0">
-              <span className="text-xs text-zinc-400">{income ? "Received on" : "Date"}</span>
+              <span className="text-xs text-muted">{income ? "Received on" : "Date"}</span>
               <input
                 type="date"
                 max={today}
@@ -266,7 +263,7 @@ function EntryForm({
               />
             </label>
             <label className="space-y-1.5 min-w-0">
-              <span className="text-xs text-zinc-400">Note</span>
+              <span className="text-xs text-muted">Note</span>
               <input
                 type="text"
                 value={note}
@@ -276,25 +273,17 @@ function EntryForm({
               />
             </label>
           </div>
-
-          {income && !editing && state.autoSavePercent > 0 && (
-            <p className="text-xs text-zinc-400">
-              {state.autoSavePercent}% goes straight to savings.
-            </p>
-          )}
         </>
       )}
 
       {warnings.map((w) => (
         <div
-          key={w.text}
+          key={w}
           role="alert"
-          className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-medium ${
-            w.level === "danger" ? "bg-red-500/10 text-red-300" : "bg-amber-500/10 text-amber-300"
-          }`}
+          className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-medium bg-bad/10 text-bad"
         >
           <AlertTriangle size={14} className="flex-shrink-0" />
-          <span>{w.text}</span>
+          <span>{w}</span>
         </div>
       ))}
 

@@ -14,6 +14,8 @@ import {
   applyIncome,
   applyVaultMove,
   clearTransactions,
+  getExpenseWarnings,
+  setBudgetDays,
   isRuleDue,
   removeTransaction,
   updateTransaction,
@@ -66,6 +68,7 @@ export interface AutoDeductSummary {
 
 export interface UndoNotice {
   text: string;
+  warnings: string[]; // limits this change crossed
   before: WalletState;
 }
 
@@ -98,10 +101,14 @@ export function useWalletStore() {
   }, []);
 
   const setStateWithUndo = useCallback(
-    (text: string, updater: (prev: WalletState) => WalletState) => {
+    (
+      text: string,
+      updater: (prev: WalletState) => WalletState,
+      warnings: string[] = []
+    ) => {
       const before = latest.current;
       setState(updater);
-      setUndoNotice({ text, before });
+      setUndoNotice({ text, warnings, before });
     },
     [setState]
   );
@@ -195,16 +202,26 @@ export function useWalletStore() {
 
   const addExpense = useCallback(
     (amount: number, category: string, note: string, date?: string) => {
-      setStateWithUndo(`Added ${note || category}, ${formatINR(amount)}`, (prev) =>
-        applyExpense(prev, amount, category, note, date)
+      setStateWithUndo(
+        `Added ${note || category}, ${formatINR(amount)}`,
+        (prev) => applyExpense(prev, amount, category, note, date),
+        getExpenseWarnings(latest.current, amount, category, formatINR, date)
       );
     },
     [setStateWithUndo]
   );
 
   const editTransaction = useCallback(
-    (id: string, changes: TransactionChanges) =>
-      setStateWithUndo("Changes saved", (prev) => updateTransaction(prev, id, changes)),
+    (id: string, changes: TransactionChanges) => {
+      const { amount, category, date } = changes;
+      const isExpense = latest.current.transactions.some((t) => t.id === id && t.amount < 0);
+      const without = removeTransaction(latest.current, id);
+      setStateWithUndo(
+        "Changes saved",
+        (prev) => updateTransaction(prev, id, changes),
+        isExpense ? getExpenseWarnings(without, amount, category, formatINR, date) : []
+      );
+    },
     [setStateWithUndo]
   );
 
@@ -249,11 +266,6 @@ export function useWalletStore() {
         autoRules: prev.autoRules.filter((r) => r.id !== id),
       }));
     },
-    [setState]
-  );
-
-  const updateAutoSave = useCallback(
-    (percent: number) => setState((prev) => ({ ...prev, autoSavePercent: percent })),
     [setState]
   );
 
@@ -302,10 +314,8 @@ export function useWalletStore() {
     [setStateWithUndo]
   );
 
-  const updateMinSavingsTarget = useCallback(
-    (amount: number) => {
-      setState((prev) => ({ ...prev, minSavingsTarget: Math.max(0, amount) }));
-    },
+  const updateBudgetDays = useCallback(
+    (days: number) => setState((prev) => setBudgetDays(prev, days)),
     [setState]
   );
 
@@ -347,13 +357,12 @@ export function useWalletStore() {
     addAutoRule,
     updateAutoRule,
     deleteAutoRule,
-    updateAutoSave,
     setCategoryLimit,
     exportBackup,
     exportPDF,
     transferToVault,
     withdrawFromVault,
-    updateMinSavingsTarget,
+    updateBudgetDays,
     importBackup,
     resetToDefaults,
   };

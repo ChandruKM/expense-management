@@ -37,11 +37,11 @@ export function CategoryLimits({ state, onSetLimit }: CategoryLimitsProps) {
   return (
     <section className="surface-card overflow-hidden">
       <div className="flex items-center justify-between px-5 pt-5 pb-3">
-        <h2 className="text-sm font-bold text-white">Category budgets</h2>
+        <h2 className="text-sm font-bold text-ink">Category budgets</h2>
         {available.length > 0 && (
           <button
             onClick={() => openSheet()}
-            className="btn-tap flex items-center gap-1 text-xs font-semibold text-emerald-400"
+            className="btn-tap flex items-center gap-1 text-xs font-semibold text-brand"
           >
             <Plus size={14} />
             Add budget
@@ -50,12 +50,12 @@ export function CategoryLimits({ state, onSetLimit }: CategoryLimitsProps) {
       </div>
 
       {limits.length === 0 ? (
-        <p className="px-5 pb-5 text-xs text-zinc-400">
+        <p className="px-5 pb-5 text-xs text-muted">
           Cap what you spend on food, shopping or anything else. You&apos;ll be warned before you go
           over.
         </p>
       ) : (
-        <div className="divide-y divide-zinc-800/70 border-t border-zinc-800/70">
+        <div className="divide-y divide-line border-t border-line">
           {limits.map((l) => {
             const left = l.limit - l.spent;
             const ratio = l.spent / l.limit;
@@ -63,29 +63,29 @@ export function CategoryLimits({ state, onSetLimit }: CategoryLimitsProps) {
               <button
                 key={l.category}
                 onClick={() => openSheet(l)}
-                className="w-full px-5 py-3.5 flex items-center gap-3 text-left transition-colors hover:bg-zinc-800/40"
+                className="w-full px-5 py-3.5 flex items-center gap-3 text-left transition-colors hover:bg-raised/60"
               >
                 <CategoryIcon category={l.category} />
                 <span className="flex-1 min-w-0 space-y-2">
                 <span className="flex items-center justify-between gap-2 text-sm">
-                  <span className="font-medium text-white">{shortCategory(l.category)}</span>
+                  <span className="font-medium text-ink">{shortCategory(l.category)}</span>
                   <span
                     className={`font-semibold tabular-nums ${
-                      left < 0 ? "text-red-400" : ratio >= 0.8 ? "text-amber-300" : "text-white"
+                      left < 0 ? "text-bad" : ratio >= 0.8 ? "text-warn" : "text-ink"
                     }`}
                   >
                     {formatINR(left)} {left < 0 ? "over" : "left"}
                   </span>
                 </span>
-                <span className="block h-2 rounded-full bg-zinc-800 overflow-hidden">
+                <span className="block h-2.5 rounded-full bg-raised overflow-hidden">
                   <span
                     className={`block h-full rounded-full ${
-                      left < 0 ? "bg-red-500" : ratio >= 0.8 ? "bg-amber-500" : "bg-emerald-500"
+                      left < 0 ? "bg-danger" : ratio >= 0.8 ? "bg-amber-500" : "bg-brand"
                     }`}
                     style={{ width: `${Math.min(100, ratio * 100)}%` }}
                   />
                 </span>
-                <span className="block text-xs text-zinc-400 tabular-nums">
+                <span className="block text-xs text-muted tabular-nums">
                   {formatINR(l.spent)} of {formatINR(l.limit)}
                 </span>
                 </span>
@@ -124,7 +124,7 @@ export function CategoryLimits({ state, onSetLimit }: CategoryLimitsProps) {
             className="field tabular-nums"
           />
           {lastSpent > 0 && (
-            <p className="text-xs text-zinc-400 tabular-nums">
+            <p className="text-xs text-muted tabular-nums">
               You spent {formatINR(lastSpent)} on this last month.
             </p>
           )}
@@ -142,7 +142,7 @@ export function CategoryLimits({ state, onSetLimit }: CategoryLimitsProps) {
                 onSetLimit(category, 0);
                 setOpen(false);
               }}
-              className="btn-tap w-full h-11 text-sm font-semibold text-red-400"
+              className="btn-tap w-full h-11 text-sm font-semibold text-bad"
             >
               Remove budget
             </button>

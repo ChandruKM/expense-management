@@ -20,14 +20,19 @@ export function CategoryPicker({ categories, value, onChange }: CategoryPickerPr
             type="button"
             aria-pressed={active}
             onClick={() => onChange(c)}
-            className={`btn-tap min-w-0 flex flex-col items-center gap-1.5 px-0.5 py-2.5 rounded-xl border transition-colors ${
-              active ? "border-emerald-400 bg-emerald-400/10" : "border-zinc-800"
+            className={`btn-tap min-w-0 flex flex-col items-center gap-1.5 px-0.5 py-2.5 rounded-2xl border transition-colors ${
+              active ? "border-brand bg-brand/10" : "border-line"
             }`}
           >
-            <Icon size={18} style={{ color }} />
+            <span
+              className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
+              style={{ backgroundColor: `${color}22`, color }}
+            >
+              <Icon size={16} />
+            </span>
             <span
               className={`max-w-full truncate text-[11px] tracking-tight font-medium ${
-                active ? "text-white" : "text-zinc-400"
+                active ? "text-ink" : "text-muted"
               }`}
             >
               {shortCategory(c)}

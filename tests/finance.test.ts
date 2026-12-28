@@ -7,13 +7,14 @@ import {
   applyVaultMove,
   clearTransactions,
   getBudget,
-  getBudgetForDays,
   getCategoryLimits,
   getDueDates,
   getFrequentExpenses,
   getCurrentMonth,
   getExpenseWarnings,
   getMonthlyHistory,
+  getPlannedDays,
+  setBudgetDays,
   removeTransaction,
   sumSpending,
   totalOf,
@@ -132,17 +133,11 @@ test("today's limit stays put as you spend, and tomorrow's adjusts", () => {
   assert.deepEqual([getBudget(s).dailyLimit, getBudget(s).spentToday], [100, 40]);
   s = applyExpense(s, 100 * left, "Food", ""); // far past everything there is
   assert.equal(getBudget(s).dailyLimit, 100);
-  s = applyIncome(s, 1000 * left, "Salary", ""); // 20% is auto-saved
-  assert.equal(getBudget(s).dailyLimit, 900);
+  s = applyIncome(s, 1000 * left, "Salary", "");
+  assert.equal(getBudget(s).dailyLimit, 1100); // 100 a day at the start + 1000 a day of new income
   // seen from the next day of a longer month, yesterday's spending is simply gone
   const spent = spendOn(wallet({ buckets: { spend: 1000, savings: 0 } }), "2026-04-20", 100);
   assert.deepEqual([getBudget(spent, day(2026, 4, 21)).dailyLimit, getBudget(spent, day(2026, 4, 21)).spentToday], [90, 0]);
-});
-
-test("spending today past the target shows up as a shortfall", () => {
-  const s = wallet({ buckets: { spend: 1000, savings: 0 }, minSavingsTarget: 400 });
-  const b = getBudget(applyExpense(s, 700, "Food", ""));
-  assert.deepEqual([b.protectedAmount, b.shortfall, b.status], [300, 100, "short"]);
 });
 
 test("quick add offers only repeated, recent expenses", () => {
@@ -160,34 +155,30 @@ test("quick add offers only repeated, recent expenses", () => {
   ]);
 });
 
-test("budget for N days never promises more than is spendable", () => {
-  const b = getBudget(wallet({ buckets: { spend: 1000, savings: 0 } }), day(2026, 4, 21));
-  assert.deepEqual([1, 2, 5, 10, 15].map((d) => Math.round(getBudgetForDays(b, d).total)), [
-    100, 200, 500, 1000, 1000,
-  ]);
-  assert.equal(Math.round(getBudgetForDays(b, 20).perDay), 50);
+test("a planned number of days sets the limit, across month end, and counts down", () => {
+  const rent = { id: "r", name: "Rent", amount: 400, frequency: "monthly" as const, dayOfMonth: 5, bucket: "spend" as const, enabled: true };
+  const s = wallet({ buckets: { spend: 1000, savings: 0 }, autoRules: [rent] });
+  const now = day(2026, 4, 28); // 3 days left in April
+  assert.deepEqual([getBudget(s, now).remainingDays, getBudget(s, now).billsDue], [3, 0]);
+  const planned = setBudgetDays(s, 20, now); // reaches rent on 5 May
+  const b = getBudget(planned, now);
+  assert.deepEqual([planned.budgetUntil, b.remainingDays, b.billsDue, b.dailyLimit], ["2026-05-17", 20, 400, 30]);
+  assert.equal(getPlannedDays(planned, day(2026, 4, 30)), 18);
+  // ended or cleared: back to month end
+  assert.equal(getPlannedDays(planned, day(2026, 5, 18)), null);
+  assert.equal(getBudget(planned, day(2026, 5, 18)).remainingDays, 14);
+  for (const none of [0, -4, NaN]) assert.equal(setBudgetDays(planned, none, now).budgetUntil, undefined);
 });
 
-test("the target uses the vault first, then holds back Spend", () => {
-  const now = day(2026, 4, 21);
-  const buckets = { spend: 1000, savings: 600 };
-  const covered = getBudget(wallet({ buckets, minSavingsTarget: 500 }), now);
-  assert.deepEqual([covered.held, covered.spendable, covered.status], [0, 1000, "safe"]);
-  const held = getBudget(wallet({ buckets, minSavingsTarget: 900 }), now);
-  assert.deepEqual([held.held, held.protectedAmount, held.dailyLimit], [300, 900, 70]);
-  const short = getBudget(wallet({ buckets, minSavingsTarget: 2000 }), now);
-  assert.deepEqual([short.shortfall, short.spendable, short.status], [400, 0, "short"]);
-});
-
-test("withdrawing below the target does not free that money for spending", () => {
-  const before = wallet({ buckets: { spend: 100, savings: 500 }, minSavingsTarget: 500 });
-  const after = applyVaultMove(before, 300, "withdraw");
-  assert.equal(getBudget(after).spendable, getBudget(before).spendable);
+test("late salary raises the limit for the planned days that are left", () => {
+  const s = setBudgetDays(wallet({ buckets: { spend: 300, savings: 0 } }), 30);
+  assert.equal(getBudget(s).dailyLimit, 10);
+  assert.equal(getBudget(applyIncome(s, 3000, "Salary", "Nov salary")).dailyLimit, 110);
 });
 
 test("an overdrawn balance gives a zero budget, never a negative or invented one", () => {
   const over = getBudget(wallet({ buckets: { spend: -500, savings: 300 } }));
-  assert.deepEqual([over.spendable, over.dailyLimit, over.protectedAmount], [0, 0, 0]);
+  assert.deepEqual([over.spendable, over.dailyLimit], [0, 0]);
 });
 
 test("bills still due this month are kept out of the daily limit", () => {
@@ -202,14 +193,6 @@ test("bills still due this month are kept out of the daily limit", () => {
   });
   const b = getBudget(s, day(2026, 4, 21));
   assert.deepEqual([b.billsDue, b.spendable, b.dailyLimit], [400, 600, 60]);
-});
-
-test("warns before an expense breaks the target or overdraws", () => {
-  const fmt = (n: number) => String(Math.abs(n));
-  const s = wallet({ buckets: { spend: 1000, savings: 0 }, minSavingsTarget: 400 });
-  assert.match(getExpenseWarnings(s, 700, "Food", fmt)[0].text, /100 below your 400/);
-  assert.match(getExpenseWarnings(s, 1500, "Food", fmt)[1].text, /500 more than you have/);
-  assert.deepEqual(getExpenseWarnings(s, 1, "Food", fmt), []);
 });
 
 test("deleting any entry restores the wallet exactly", () => {
@@ -227,9 +210,17 @@ test("deleting any entry restores the wallet exactly", () => {
   }
 });
 
-test("income is reversed with the share it was added with, not today's", () => {
-  const s = { ...applyIncome(wallet(), 1000, "Salary", ""), autoSavePercent: 0 };
+test("income never goes to savings on its own, even with an old auto-save share", () => {
+  const s = applyIncome(wallet({ autoSavePercent: 20 }), 1000, "Salary", "");
+  assert.deepEqual(s.buckets, { spend: 1000, savings: 0 });
   assert.deepEqual(removeTransaction(s, s.transactions[0].id).buckets, { spend: 0, savings: 0 });
+});
+
+test("an income auto-saved in the past keeps its split when edited or deleted", () => {
+  const old = migrateWallet(OLD_WALLET); // income "1": 1000, of which 200 went to savings
+  const edited = updateTransaction(old, "1", { amount: 2000, category: "Salary", note: "", date: "2026-01-02" });
+  assert.deepEqual(edited.buckets, { spend: 14200.5, savings: 9200 });
+  assert.deepEqual(removeTransaction(edited, "1").buckets, { spend: 12600.5, savings: 8800 });
 });
 
 test("editing an expense moves amount and month without double counting", () => {
@@ -242,16 +233,16 @@ test("editing an expense moves amount and month without double counting", () => 
     note: "",
     date: "2026-01-20",
   });
-  assert.deepEqual(s.buckets, { spend: 650, savings: 200 });
+  assert.deepEqual(s.buckets, { spend: 850, savings: 0 });
   const [jan, feb] = getMonthlyHistory(s, day(2026, 2, 10));
   assert.deepEqual([jan.expenses, jan.closing, feb.expenses, feb.opening], [150, 850, 0, 850]);
 });
 
-test("editing an income re-splits only the income", () => {
+test("editing an income changes only the balance", () => {
   let s = applyIncome(wallet({ buckets: { spend: 50, savings: 0 } }), 1000, "Salary", "");
   const tx = s.transactions[0];
   s = updateTransaction(s, tx.id, { ...tx, amount: 2000 });
-  assert.deepEqual(s.buckets, { spend: 1650, savings: 400 });
+  assert.deepEqual(s.buckets, { spend: 2050, savings: 0 });
 });
 
 test("backup round-trips, and bad files are refused", () => {
@@ -273,7 +264,7 @@ test("category limits count only this month's spending in that category", () => 
 test("warns when an expense passes its category limit, unless it is for another month", () => {
   const s = wallet({ buckets: { spend: 90000, savings: 0 }, categoryLimits: { Food: 100 } });
   const fmt = (n: number) => String(Math.abs(n));
-  assert.match(getExpenseWarnings(s, 150, "Food", fmt)[0].text, /50 over/);
+  assert.match(getExpenseWarnings(s, 150, "Food", fmt).join(), /50 over this category/);
   assert.deepEqual(getExpenseWarnings(s, 150, "Food", fmt, "2020-01-01"), []);
 });
 
@@ -306,7 +297,7 @@ const OLD_WALLET = {
 test("moving an old wallet over keeps every rupee and every entry", () => {
   const s = migrateWallet(OLD_WALLET);
   assert.deepEqual(s.buckets, { spend: 13400.5, savings: 9000 });
-  assert.deepEqual([s.transactions.length, s.autoSavePercent, s.minSavingsTarget], [3, 20, 500]);
+  assert.deepEqual([s.transactions.length, s.autoSavePercent], [3, 20]);
   assert.deepEqual([s.transactions[1].category, s.transactions[1].note], ["Bills", "Rent"]);
   assert.equal(s.autoRules[0].bucket, "spend");
   assert.equal(s.lastCheckedDate, "2026-01-10");
@@ -327,7 +318,7 @@ test("a new wallet is completely empty", () => {
 test("clearing transactions zeroes the money but keeps the setup", () => {
   const s = clearTransactions(applyIncome(migrateWallet(OLD_WALLET), 500, "Salary", ""));
   assert.deepEqual([totalOf(s.buckets), s.transactions.length], [0, 0]);
-  assert.deepEqual([s.autoRules.length, s.minSavingsTarget], [1, 500]);
+  assert.deepEqual(s.autoRules.length, 1);
 });
 
 test("deleting several entries at once leaves only the rest counted", () => {
@@ -335,4 +326,26 @@ test("deleting several entries at once leaves only the rest counted", () => {
   for (const n of [10, 20, 30]) s = applyExpense(s, n, "Food", "");
   s = s.transactions.slice(1, 3).map((t) => t.id).reduce(removeTransaction, s);
   assert.equal(totalOf(s.buckets), 970);
+});
+
+test("putting money in savings keeps the total, and only the rest can be spent", () => {
+  const before = wallet({ buckets: { spend: 1000, savings: 0 } });
+  const s = applyVaultMove(before, 300, "deposit");
+  assert.equal(getCurrentMonth(s).closing, 1000);
+  assert.equal(getBudget(s).spendable, 700);
+});
+
+test("every expense past a limit warns, and is still added", () => {
+  const fmt = (n: number) => String(Math.round(Math.abs(n)));
+  let s = setBudgetDays(wallet({ buckets: { spend: 1000, savings: 100 } }), 10); // 100 a day
+  assert.deepEqual(getExpenseWarnings(s, 100, "Food", fmt), []);
+  s = applyExpense(s, 100, "Food", "");
+  for (const over of [20, 40, 60]) {
+    assert.deepEqual(getExpenseWarnings(s, 20, "Food", fmt), [`${over} over today's limit`]);
+    s = applyExpense(s, 20, "Food", "");
+  }
+  assert.equal(s.buckets.spend, 840);
+  assert.deepEqual(getExpenseWarnings(s, 20, "Food", fmt, "2020-01-01"), []); // not today
+  assert.match(getExpenseWarnings(s, 900, "Food", fmt)[1], /60 has to come from your savings/);
+  assert.match(getExpenseWarnings(s, 1000, "Food", fmt)[1], /60 more than you have/);
 });

@@ -8,8 +8,8 @@ import { MonthSwitcher } from "@/components/ui/MonthSwitcher";
 import { CategoryBreakdown } from "./CategoryBreakdown";
 
 // Checked as a colour-blind-safe pair on this dark surface
-const INCOME = "#00a888";
-const EXPENSES = "#e76624";
+const INCOME = "#0f9488";
+const EXPENSES = "#e8784a";
 
 export function StatsTab({ state }: { state: WalletState }) {
   const history = useMemo(() => getMonthlyHistory(state), [state]);
@@ -25,9 +25,9 @@ export function StatsTab({ state }: { state: WalletState }) {
 
   const signed = (n: number) => (n === 0 ? formatINR(0) : formatINRSigned(n));
   const rows = [
-    { label: "Carried over", value: formatBalance(month.opening), color: "text-white" },
-    { label: "Income", value: signed(month.income), color: "text-emerald-400" },
-    { label: "Expenses", value: signed(-month.expenses), color: "text-rose-400" },
+    { label: "Carried over", value: formatBalance(month.opening), color: "text-ink" },
+    { label: "Income", value: signed(month.income), color: "text-good" },
+    { label: "Expenses", value: signed(-month.expenses), color: "text-bad" },
   ];
   const comparisons = previous
     ? [
@@ -48,24 +48,24 @@ export function StatsTab({ state }: { state: WalletState }) {
             <dl className="space-y-2.5">
               {rows.map((r) => (
                 <div key={r.label} className="flex items-center justify-between text-sm">
-                  <dt className="text-zinc-400">{r.label}</dt>
+                  <dt className="text-muted">{r.label}</dt>
                   <dd className={`font-semibold tabular-nums ${r.color}`}>{r.value}</dd>
                 </div>
               ))}
             </dl>
-            <div className="flex items-center justify-between pt-3 border-t border-zinc-800">
-              <span className="text-sm font-bold text-white">
+            <div className="flex items-center justify-between pt-3 border-t border-line">
+              <span className="text-sm font-bold text-ink">
                 {isCurrent ? "Total now" : "Total at month end"}
               </span>
               <span
                 className={`text-xl font-extrabold tabular-nums ${
-                  month.closing < 0 ? "text-red-400" : "text-white"
+                  month.closing < 0 ? "text-bad" : "text-ink"
                 }`}
               >
                 {formatBalance(month.closing)}
               </span>
             </div>
-            <p className="text-xs text-zinc-400 tabular-nums">
+            <p className="text-xs text-muted tabular-nums">
               {month.net >= 0
                 ? `You kept ${formatINR(month.net)}${
                     month.income > 0
@@ -78,8 +78,8 @@ export function StatsTab({ state }: { state: WalletState }) {
 
           <section className="surface-card p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-white">Month by month</h2>
-              <div className="flex items-center gap-3 text-xs text-zinc-400">
+              <h2 className="text-sm font-bold text-ink">Month by month</h2>
+              <div className="flex items-center gap-3 text-xs text-muted">
                 {[
                   { label: "Income", color: INCOME },
                   { label: "Expenses", color: EXPENSES },
@@ -105,7 +105,7 @@ export function StatsTab({ state }: { state: WalletState }) {
                     className="btn-tap flex-1 min-w-0"
                   >
                     <span
-                      className={`h-32 flex items-end justify-center gap-0.5 border-b border-zinc-700 transition-opacity ${
+                      className={`h-32 flex items-end justify-center gap-0.5 border-b border-line transition-opacity ${
                         active ? "" : "opacity-50"
                       }`}
                     >
@@ -115,7 +115,7 @@ export function StatsTab({ state }: { state: WalletState }) {
                       ].map((bar) => (
                         <span
                           key={bar.color}
-                          className="w-4 rounded-t"
+                          className="w-5 rounded-t-md"
                           style={{
                             backgroundColor: bar.color,
                             height: `${(bar.value / max) * 100}%`,
@@ -125,7 +125,7 @@ export function StatsTab({ state }: { state: WalletState }) {
                     </span>
                     <span
                       className={`inline-block mt-2 px-2 py-0.5 rounded-full text-xs font-semibold ${
-                        active ? "bg-zinc-800 text-white" : "text-zinc-400"
+                        active ? "bg-brand/10 text-brand" : "text-muted"
                       }`}
                     >
                       {monthLabel(m.month)}
@@ -135,19 +135,19 @@ export function StatsTab({ state }: { state: WalletState }) {
               })}
             </div>
             {previous && (
-              <dl className="pt-3 border-t border-zinc-800 space-y-2">
+              <dl className="pt-3 border-t border-line space-y-2">
                 {comparisons.map(({ label, diff, goodWhenUp }) => (
                   <div key={label} className="flex items-center justify-between text-sm">
-                    <dt className="text-zinc-400">
+                    <dt className="text-muted">
                       {label} vs {monthLabel(previous.month)}
                     </dt>
                     <dd
                       className={`font-semibold tabular-nums ${
                         diff === 0
-                          ? "text-zinc-400"
+                          ? "text-muted"
                           : diff > 0 === goodWhenUp
-                          ? "text-emerald-400"
-                          : "text-rose-400"
+                          ? "text-good"
+                          : "text-bad"
                       }`}
                     >
                       {diff === 0 ? "Same" : formatINRSigned(diff)}
@@ -160,7 +160,7 @@ export function StatsTab({ state }: { state: WalletState }) {
         </div>
 
         <section className="surface-card p-5 space-y-5 min-w-0">
-          <h2 className="text-sm font-bold text-white">Spending by category</h2>
+          <h2 className="text-sm font-bold text-ink">Spending by category</h2>
           <CategoryBreakdown month={month} />
         </section>
       </div>

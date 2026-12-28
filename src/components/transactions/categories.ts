@@ -27,15 +27,15 @@ const CATEGORIES: Record<string, { Icon: typeof Coffee; color: string }> = {
   Bills: { Icon: Receipt, color: "#d28e05" },
   Shopping: { Icon: ShoppingBag, color: "#e24d8b" },
   Entertainment: { Icon: Clapperboard, color: "#9887ef" },
-  Healthcare: { Icon: HeartPulse, color: "#d4d4d8" },
-  Other: { Icon: CircleEllipsis, color: "#8b8b94" },
+  Healthcare: { Icon: HeartPulse, color: "#a1785c" },
+  Other: { Icon: CircleEllipsis, color: "#8490ab" },
 };
 
 export const EXPENSE_CATEGORIES = Object.keys(CATEGORIES);
 export const INCOME_CATEGORIES = ["Salary", "Stipend", "Freelance", "Bonus", "Other"];
 
-const INCOME = { Icon: ArrowDownLeft, color: "#34d399" };
-const SAVINGS = { Icon: PiggyBank, color: "#a78bfa" };
+const INCOME = { Icon: ArrowDownLeft, color: "#0f9f63" };
+const SAVINGS = { Icon: PiggyBank, color: "#0f9488" };
 
 export function categoryStyle(category: string) {
   return CATEGORIES[category] ?? CATEGORIES.Other;

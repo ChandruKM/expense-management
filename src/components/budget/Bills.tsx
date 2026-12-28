@@ -67,10 +67,10 @@ export function Bills({ rules, balance, onAdd, onUpdate, onDelete }: BillsProps)
     <section className="surface-card overflow-hidden">
       <div className="px-5 pt-5 pb-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-white">Regular bills</h2>
+          <h2 className="text-sm font-bold text-ink">Regular bills</h2>
           <button
             onClick={() => openSheet()}
-            className="btn-tap flex items-center gap-1 text-xs font-semibold text-emerald-400"
+            className="btn-tap flex items-center gap-1 text-xs font-semibold text-brand"
           >
             <Plus size={14} />
             Add bill
@@ -78,13 +78,13 @@ export function Bills({ rules, balance, onAdd, onUpdate, onDelete }: BillsProps)
         </div>
         {total > 0 ? (
           <>
-            <div className="text-2xl font-bold text-white tabular-nums mt-2">
+            <div className="text-2xl font-bold text-ink tabular-nums mt-2">
               {formatINR(total)}
-              <span className="text-xs font-normal text-zinc-400"> due in the next 30 days</span>
+              <span className="text-xs font-normal text-muted"> due in the next 30 days</span>
             </div>
             <p
               className={`text-xs mt-1 tabular-nums ${
-                short > 0 ? "text-amber-300" : "text-zinc-400"
+                short > 0 ? "text-warn" : "text-muted"
               }`}
             >
               {short > 0
@@ -93,27 +93,27 @@ export function Bills({ rules, balance, onAdd, onUpdate, onDelete }: BillsProps)
             </p>
           </>
         ) : (
-          <p className="text-xs text-zinc-400 mt-2">
+          <p className="text-xs text-muted mt-2">
             Add rent, Wi-Fi or travel once, and it&apos;s deducted automatically on its day.
           </p>
         )}
       </div>
 
       {bills.length > 0 && (
-        <div className="divide-y divide-zinc-800/70 border-t border-zinc-800/70">
+        <div className="divide-y divide-line border-t border-line">
           {bills.map(({ rule }) => (
             <button
               key={rule.id}
               onClick={() => openSheet(rule)}
-              className={`w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left transition-colors hover:bg-zinc-800/40 ${
+              className={`w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left transition-colors hover:bg-raised/60 ${
                 rule.enabled ? "" : "opacity-60"
               }`}
             >
               <span className="min-w-0">
-                <span className="block text-sm font-medium text-white truncate">{rule.name}</span>
-                <span className="block text-xs text-zinc-400 mt-0.5">{dueLabel(rule)}</span>
+                <span className="block text-sm font-medium text-ink truncate">{rule.name}</span>
+                <span className="block text-xs text-muted mt-0.5">{dueLabel(rule)}</span>
               </span>
-              <span className="text-sm font-semibold text-white tabular-nums flex-shrink-0">
+              <span className="text-sm font-semibold text-ink tabular-nums flex-shrink-0">
                 {formatINR(rule.amount)}
               </span>
             </button>
@@ -151,7 +151,7 @@ export function Bills({ rules, balance, onAdd, onUpdate, onDelete }: BillsProps)
           <Segmented label="How often" options={FREQUENCIES} value={frequency} onChange={setFrequency} />
           {frequency === "monthly" && (
             <label className="flex items-center justify-between gap-3">
-              <span className="text-sm text-zinc-300">Day of the month</span>
+              <span className="text-sm text-soft">Day of the month</span>
               <input
                 type="number"
                 inputMode="numeric"
@@ -179,7 +179,7 @@ export function Bills({ rules, balance, onAdd, onUpdate, onDelete }: BillsProps)
                   onUpdate(editing.id, { enabled: !editing.enabled });
                   setOpen(false);
                 }}
-                className="btn-tap flex-1 h-11 rounded-xl bg-zinc-800 text-zinc-100 text-sm font-semibold"
+                className="btn-tap flex-1 h-11 rounded-xl bg-raised text-ink text-sm font-semibold"
               >
                 {editing.enabled ? "Pause" : "Resume"}
               </button>
@@ -191,7 +191,7 @@ export function Bills({ rules, balance, onAdd, onUpdate, onDelete }: BillsProps)
                   setOpen(false);
                 }}
                 className={`btn-tap flex-1 h-11 rounded-xl text-sm font-semibold ${
-                  confirming ? "bg-red-500 text-white" : "bg-zinc-800 text-red-400"
+                  confirming ? "bg-danger text-white" : "bg-raised text-bad"
                 }`}
               >
                 {confirming ? "Tap again to delete" : "Delete"}

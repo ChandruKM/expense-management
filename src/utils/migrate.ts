@@ -9,7 +9,6 @@ export function emptyWallet(): WalletState {
     transactions: [],
     autoRules: [],
     categoryLimits: {},
-    minSavingsTarget: 0,
     currency: "INR",
     lastCheckedDate: isoDateString(new Date()),
   };
@@ -38,7 +37,6 @@ export function migrateWallet(data: Record<string, unknown>): WalletState {
     transactions?: Transaction[];
     autoRules?: AutoRule[];
     categoryLimits?: Record<string, number>;
-    minSavingsTarget?: number;
     lastCheckedDate?: string;
     lastBackupDate?: string;
   };
@@ -61,7 +59,6 @@ export function migrateWallet(data: Record<string, unknown>): WalletState {
     }),
     autoRules: (old.autoRules ?? []).map((r) => ({ ...r, bucket: bucketOf(r.bucket) })),
     categoryLimits: old.categoryLimits ?? {},
-    minSavingsTarget: old.minSavingsTarget ?? 0,
     lastCheckedDate: old.lastCheckedDate ?? empty.lastCheckedDate,
     lastBackupDate: old.lastBackupDate,
   };

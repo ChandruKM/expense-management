@@ -166,12 +166,12 @@ export function VoiceButton({ onResult }: VoiceButtonProps) {
 
   const btnStyle =
     status === "listening"
-      ? "bg-red-500 border-red-400 text-white shadow-lg shadow-red-500/25"
+      ? "bg-danger border-danger text-white shadow-lg shadow-black/10"
       : status === "parsed"
-      ? "bg-emerald-500 border-emerald-400 text-zinc-950"
+      ? "bg-brand border-brand text-onbrand"
       : status === "error"
-      ? "bg-amber-500/20 border-amber-500/40 text-amber-300"
-      : "bg-zinc-900 border-zinc-800 text-zinc-200";
+      ? "bg-warn/20 border-warn/40 text-warn"
+      : "bg-card border-line text-soft";
 
   return (
     <div className="relative">
@@ -188,7 +188,7 @@ export function VoiceButton({ onResult }: VoiceButtonProps) {
             <MicOff size={18} />
           </motion.div>
         ) : (
-          <Mic size={18} className={status === "idle" ? "text-emerald-400" : ""} />
+          <Mic size={18} className={status === "idle" ? "text-brand" : ""} />
         )}
         <span>{isListening ? "Stop" : "Voice"}</span>
       </button>
@@ -201,10 +201,10 @@ export function VoiceButton({ onResult }: VoiceButtonProps) {
             exit={{ opacity: 0, y: 4 }}
             className={`absolute right-0 bottom-14 z-30 flex items-center gap-2 px-3 py-2 rounded-xl text-xs whitespace-nowrap shadow-xl border ${
               status === "parsed"
-                ? "bg-emerald-950/95 border-emerald-500/40 text-emerald-200"
+                ? "bg-card border-brand/40 text-brand"
                 : status === "error"
-                ? "bg-amber-950/95 border-amber-500/40 text-amber-200"
-                : "bg-zinc-900/95 border-zinc-700 text-zinc-200"
+                ? "bg-card border-warn/40 text-warn"
+                : "bg-card border-line text-soft"
             }`}
           >
             <span>{transcript}</span>

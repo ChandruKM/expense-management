@@ -1,13 +1,14 @@
 "use client";
 
 import { AutoRule, WalletState } from "@/types";
-import { getBudget } from "@/utils/finance";
+import { getBudget, getPlannedDays } from "@/utils/finance";
 import { Bills } from "./Bills";
 import { CategoryLimits } from "./CategoryLimits";
 import { DailyBudget } from "./DailyBudget";
 
 interface BudgetTabProps {
   state: WalletState;
+  onSetDays: (days: number) => void;
   onSetLimit: (category: string, limit: number) => void;
   onAddRule: (rule: Omit<AutoRule, "id">) => void;
   onUpdateRule: (id: string, updates: Partial<AutoRule>) => void;
@@ -16,6 +17,7 @@ interface BudgetTabProps {
 
 export function BudgetTab({
   state,
+  onSetDays,
   onSetLimit,
   onAddRule,
   onUpdateRule,
@@ -24,7 +26,13 @@ export function BudgetTab({
   return (
     <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
       <div className="space-y-4 min-w-0">
-        <DailyBudget budget={getBudget(state)} balance={state.buckets.spend} />
+        <DailyBudget
+          budget={getBudget(state)}
+          balance={state.buckets.spend}
+          savings={state.buckets.savings}
+          plannedDays={getPlannedDays(state)}
+          onSetDays={onSetDays}
+        />
         <CategoryLimits state={state} onSetLimit={onSetLimit} />
       </div>
       <div className="min-w-0">

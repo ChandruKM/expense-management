@@ -35,11 +35,11 @@ export interface AutoRule {
 export interface WalletState {
   version: 2;
   buckets: Buckets;
-  autoSavePercent: number; // share of each new income that goes to savings
+  autoSavePercent: number; // from the old auto-save: only used for incomes saved without an allocation
   transactions: Transaction[];
   autoRules: AutoRule[];
   categoryLimits: Record<string, number>; // monthly spending limit per category
-  minSavingsTarget: number; // 0 = no target set
+  budgetUntil?: string; // YYYY-MM-DD the balance has to last to; month end if unset or past
   currency: string; // "INR"
   lastCheckedDate: string; // YYYY-MM-DD
   lastBackupDate?: string; // YYYY-MM-DD

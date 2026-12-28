@@ -1,15 +1,14 @@
 "use client";
 
-import { BarChart3, CircleGauge, Home, PiggyBank, Plus, ReceiptText, Settings, Wallet } from "lucide-react";
+import { BarChart3, CircleGauge, Home, Plus, ReceiptText, Settings, Wallet } from "lucide-react";
 
-export type Tab = "home" | "transactions" | "stats" | "budget" | "savings" | "settings";
+export type Tab = "home" | "transactions" | "stats" | "budget" | "settings";
 
 export const TAB_TITLES: Record<Tab, string> = {
   home: "Home",
   transactions: "Transactions",
   stats: "Stats",
   budget: "Budget",
-  savings: "Savings",
   settings: "Settings",
 };
 
@@ -29,14 +28,11 @@ interface NavigationProps {
 export function Brand() {
   return (
     <div className="flex items-center gap-2.5 min-w-0">
-      <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center flex-shrink-0">
-        <Wallet size={16} className="text-zinc-950" strokeWidth={2.4} />
+      <div className="w-9 h-9 rounded-xl bg-hero flex items-center justify-center flex-shrink-0">
+        <Wallet size={16} className="text-peach" strokeWidth={2.4} />
       </div>
-      <span className="text-lg font-extrabold tracking-tight text-white truncate">
-        Chandru&apos;s{" "}
-        <span className="bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-300 bg-clip-text text-transparent">
-          Wallet
-        </span>
+      <span className="text-lg font-extrabold tracking-tight text-ink truncate">
+        Chandru&apos;s Wallet
       </span>
     </div>
   );
@@ -51,27 +47,33 @@ export function BottomNav({ activeTab, onTabChange, onAdd }: NavigationProps) {
         key={id}
         onClick={() => onTabChange(id)}
         aria-current={active ? "page" : undefined}
-        className={`btn-tap flex-1 flex flex-col items-center gap-1 py-2.5 ${
-          active ? "text-emerald-400" : "text-zinc-400"
+        className={`btn-tap flex-1 flex flex-col items-center gap-0.5 py-2 ${
+          active ? "text-brand" : "text-muted"
         }`}
       >
-        <Icon size={20} strokeWidth={active ? 2.3 : 1.8} />
-        <span className="text-[11px] font-medium">{TAB_TITLES[id]}</span>
+        <span
+          className={`px-3.5 py-1 rounded-full transition-colors ${
+            active ? "bg-brand/10" : ""
+          }`}
+        >
+          <Icon size={19} strokeWidth={active ? 2.4 : 1.9} />
+        </span>
+        <span className={`text-[11px] ${active ? "font-bold" : "font-medium"}`}>{TAB_TITLES[id]}</span>
       </button>
     );
   };
 
   return (
-    <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-zinc-950/95 backdrop-blur border-t border-zinc-800 pb-safe">
+    <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-card border-t border-line pb-safe">
       <div className="max-w-xl mx-auto flex items-center px-2">
         {ITEMS.slice(0, 2).map(item)}
         <div className="flex-1 flex justify-center">
           <button
             onClick={onAdd}
             aria-label="Add transaction"
-            className="btn-tap w-12 h-12 rounded-2xl btn-primary shadow-lg shadow-emerald-500/25 flex items-center justify-center"
+            className="btn-tap w-14 h-14 -mt-6 rounded-full btn-peach shadow-lg shadow-[#e8784a]/30 flex items-center justify-center"
           >
-            <Plus size={24} strokeWidth={2.4} />
+            <Plus size={26} strokeWidth={2.4} />
           </button>
         </div>
         {ITEMS.slice(2).map(item)}
@@ -90,29 +92,30 @@ export function Sidebar({ activeTab, onTabChange, onAdd }: NavigationProps) {
         onClick={() => onTabChange(id)}
         aria-current={active ? "page" : undefined}
         className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
-          active ? "bg-zinc-800 text-white" : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
+          active
+            ? "bg-brand/10 text-brand font-bold"
+            : "text-muted hover:bg-raised/60 hover:text-soft"
         }`}
       >
-        <Icon size={18} className={active ? "text-emerald-400" : ""} />
+        <Icon size={18} />
         {TAB_TITLES[id]}
       </button>
     );
   };
 
   return (
-    <aside className="hidden lg:flex fixed inset-y-0 left-0 w-60 flex-col gap-1 border-r border-zinc-800 bg-zinc-950/80 p-4">
+    <aside className="hidden lg:flex fixed inset-y-0 left-0 w-60 flex-col gap-1 border-r border-line bg-card p-4">
       <div className="px-1 pt-1 pb-5">
         <Brand />
       </div>
       <button
         onClick={onAdd}
-        className="btn-tap mb-4 flex items-center justify-center gap-2 h-11 rounded-xl btn-primary text-sm"
+        className="btn-tap mb-4 flex items-center justify-center gap-2 h-11 rounded-xl btn-peach text-sm"
       >
         <Plus size={18} strokeWidth={2.4} />
         Add transaction
       </button>
       {ITEMS.map(({ id, Icon }) => item(id, Icon))}
-      {item("savings", PiggyBank)}
       <div className="mt-auto">{item("settings", Settings)}</div>
     </aside>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { ReactNode } from "react";
-import { AlertTriangle, ArrowDownLeft, ArrowUpRight, ChevronRight } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, PiggyBank } from "lucide-react";
 import { Transaction, WalletState } from "@/types";
 import { formatBalance, formatINR, monthLabel } from "@/utils/currency";
 import {
@@ -22,6 +22,7 @@ import { TodayCard } from "./TodayCard";
 interface HomeTabProps {
   state: WalletState;
   onSelect: (tx: Transaction) => void;
+  onSavings: () => void;
   onAddIncome: () => void;
   onQuickAdd: (item: FrequentExpense) => void;
   onOpen: (tab: Tab) => void;
@@ -39,8 +40,8 @@ function Section({
   return (
     <section className="surface-card overflow-hidden">
       <div className="flex items-center justify-between px-4 pt-4 pb-2">
-        <h2 className="text-sm font-bold text-white">{title}</h2>
-        <button onClick={onMore} className="btn-tap text-xs font-semibold text-emerald-400">
+        <h2 className="text-sm font-bold text-ink">{title}</h2>
+        <button onClick={onMore} className="btn-tap text-xs font-semibold text-brand">
           See all
         </button>
       </div>
@@ -49,12 +50,13 @@ function Section({
   );
 }
 
-export function HomeTab({ state, onSelect, onAddIncome, onQuickAdd, onOpen }: HomeTabProps) {
+export function HomeTab({ state, onSelect, onSavings, onAddIncome, onQuickAdd, onOpen }: HomeTabProps) {
   const history = getMonthlyHistory(state);
   const month = history[history.length - 1];
   const previous = history[history.length - 2];
+  const balance = formatBalance(month.closing);
   const budget = getBudget(state);
-  const { target, protectedAmount, status, shortfall } = budget;
+  const { savings } = state.buckets;
   const hasData = state.transactions.length > 0 || month.closing !== 0;
   const recent = [...state.transactions]
     .reverse()
@@ -70,27 +72,40 @@ export function HomeTab({ state, onSelect, onAddIncome, onQuickAdd, onOpen }: Ho
   return (
     <div className="grid gap-4 lg:grid-cols-5 lg:items-start">
       <div className="space-y-4 min-w-0 lg:col-span-3">
-        <section className="rounded-3xl p-5 bg-gradient-to-br from-emerald-400 to-teal-500 text-zinc-950 shadow-2xl shadow-emerald-500/20">
+        <section id="balance-card" className="rounded-3xl p-5 hero-glow text-white">
           <h2 className="text-sm font-semibold">Total balance</h2>
-          <div className="text-4xl font-extrabold tracking-tight tabular-nums mt-1">
-            {formatBalance(month.closing)}
+          <div
+            className={`font-extrabold tracking-tight tabular-nums mt-2 ${
+              balance.length > 10 ? "text-3xl" : "text-4xl"
+            }`}
+          >
+            {balance}
           </div>
           <p className="text-xs font-medium mt-1.5 tabular-nums">
             {previous
               ? `${formatBalance(month.opening)} carried over from ${monthLabel(previous.month)}`
               : monthLabel(month.month, true)}
           </p>
-          <div className="grid grid-cols-2 gap-3 mt-5">
+          {hasData && (
+            <button
+              onClick={onSavings}
+              className="btn-tap mt-3 inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-black/20 text-xs font-semibold tabular-nums"
+            >
+              <PiggyBank size={14} className="text-peach" />
+              {savings > 0 ? `${formatINR(savings)} of this is in savings` : "Put some in savings"}
+            </button>
+          )}
+          <div className="grid grid-cols-2 gap-3 mt-4">
             {[
-              { label: "Income", value: month.income, Icon: ArrowDownLeft, color: "text-emerald-400" },
-              { label: "Expenses", value: month.expenses, Icon: ArrowUpRight, color: "text-rose-400" },
-            ].map(({ label, value, Icon, color }) => (
-              <div key={label} className="rounded-2xl bg-zinc-950/90 px-3.5 py-3 min-w-0">
-                <div className="flex items-center gap-1 text-xs text-zinc-300">
-                  <Icon size={14} className={color} />
+              { label: "Income", value: month.income, Icon: ArrowDownLeft },
+              { label: "Expenses", value: month.expenses, Icon: ArrowUpRight },
+            ].map(({ label, value, Icon }) => (
+              <div key={label} className="rounded-2xl bg-black/20 px-3.5 py-3 min-w-0">
+                <div className="flex items-center gap-1 text-xs font-semibold">
+                  <Icon size={14} strokeWidth={2.4} className="text-peach" />
                   {label}
                 </div>
-                <div className="text-base font-bold text-white tabular-nums mt-1">
+                <div className="text-lg font-bold tabular-nums mt-0.5">
                   {formatINR(value)}
                 </div>
               </div>
@@ -103,8 +118,8 @@ export function HomeTab({ state, onSelect, onAddIncome, onQuickAdd, onOpen }: Ho
 
         {recent.length === 0 ? (
           <section className="surface-card p-5 space-y-3">
-            <h2 className="text-sm font-bold text-white">Start with what you have</h2>
-            <p className="text-sm text-zinc-400">
+            <h2 className="text-sm font-bold text-ink">Start with what you have</h2>
+            <p className="text-sm text-muted">
               Add the money you have now as income, then record each expense as you spend.
             </p>
             <button onClick={onAddIncome} className="btn-tap h-11 px-5 rounded-xl btn-primary text-sm">
@@ -113,7 +128,7 @@ export function HomeTab({ state, onSelect, onAddIncome, onQuickAdd, onOpen }: Ho
           </section>
         ) : (
           <Section title="Recent transactions" onMore={() => onOpen("transactions")}>
-            <div className="divide-y divide-zinc-800/70">
+            <div className="divide-y divide-line">
               {recent.map((tx) => (
                 <TransactionRow key={tx.id} tx={tx} onSelect={onSelect} showDate />
               ))}
@@ -123,48 +138,6 @@ export function HomeTab({ state, onSelect, onAddIncome, onQuickAdd, onOpen }: Ho
       </div>
 
       <div className="space-y-4 min-w-0 lg:col-span-2">
-        {hasData && (
-          <button
-            onClick={() => onOpen("savings")}
-            className="surface-card w-full p-4 text-left space-y-3 transition-colors hover:bg-zinc-800/60"
-          >
-            <span className="flex items-center justify-between text-sm font-bold text-white">
-              Savings
-              <ChevronRight size={16} className="text-zinc-400" />
-            </span>
-            <span className="block text-2xl font-extrabold tracking-tight text-white tabular-nums">
-              {formatBalance(state.buckets.savings)}
-            </span>
-            {target > 0 && (
-              <>
-                <span className="block h-2 rounded-full bg-zinc-800 overflow-hidden">
-                  <span
-                    className="block h-full rounded-full bg-emerald-400"
-                    style={{ width: `${Math.min(100, (protectedAmount / target) * 100)}%` }}
-                  />
-                </span>
-                <span
-                  className={`flex items-center gap-1.5 text-xs tabular-nums ${
-                    status === "short"
-                      ? "font-medium text-red-300"
-                      : status === "tight"
-                      ? "font-medium text-amber-300"
-                      : "text-zinc-400"
-                  }`}
-                >
-                  {(status === "short" || status === "tight") && (
-                    <AlertTriangle size={14} className="flex-shrink-0" />
-                  )}
-                  {status === "short"
-                    ? `${formatINR(shortfall)} below your ${formatINR(target)} target`
-                    : status === "tight"
-                    ? `Close to breaking your ${formatINR(target)} target`
-                    : `${formatINR(target)} target is safe`}
-                </span>
-              </>
-            )}
-          </button>
-        )}
         {month.categories.length > 0 && (
           <Section title="Top spending" onMore={() => onOpen("stats")}>
             <div className="px-4 pt-2 pb-5">
@@ -174,15 +147,15 @@ export function HomeTab({ state, onSelect, onAddIncome, onQuickAdd, onOpen }: Ho
         )}
         {bills.length > 0 && (
           <Section title="Upcoming bills" onMore={() => onOpen("budget")}>
-            <ul className="divide-y divide-zinc-800/70">
+            <ul className="divide-y divide-line">
               {bills.map(({ rule }) => (
                 <li key={rule.id} className="px-4 py-3 flex items-center gap-3">
                   <CategoryIcon category="Bills" />
                   <div className="flex-1 min-w-0">
-                    <div className="text-sm font-semibold text-white truncate">{rule.name}</div>
-                    <div className="text-xs text-zinc-400 mt-0.5">{dueLabel(rule)}</div>
+                    <div className="text-sm font-semibold text-ink truncate">{rule.name}</div>
+                    <div className="text-xs text-muted mt-0.5">{dueLabel(rule)}</div>
                   </div>
-                  <span className="text-sm font-bold text-white tabular-nums">
+                  <span className="text-sm font-bold text-ink tabular-nums">
                     {formatINR(rule.amount)}
                   </span>
                 </li>

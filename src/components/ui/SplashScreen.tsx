@@ -1,100 +1,102 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { Wallet, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 
-const PILLS = ["Track", "Budget", "Save"];
+const HOLD = 1650; // ms before the screen starts to leave
+const LEAVE = 550;
+const COINS = [
+  { x: 60, delay: 0.15 },
+  { x: 92, delay: 0.5 },
+  { x: 74, delay: 0.85 },
+];
 
-export function SplashScreen() {
+/** Coins drop into the wallet, then the whole screen shrinks into the balance card. */
+export function SplashScreen({ onDone }: { onDone: () => void }) {
+  const still = useReducedMotion();
+  const [target, setTarget] = useState<string | null>(null);
+
+  useEffect(() => {
+    const leave = setTimeout(() => {
+      const card = document.getElementById("balance-card")?.getBoundingClientRect();
+      setTarget(
+        card
+          ? `inset(${card.top}px ${window.innerWidth - card.right}px ${
+              window.innerHeight - card.bottom
+            }px ${card.left}px round 24px)`
+          : "inset(0px 0px 100% 0px round 0px)"
+      );
+    }, HOLD);
+    const done = setTimeout(onDone, HOLD + LEAVE);
+    return () => {
+      clearTimeout(leave);
+      clearTimeout(done);
+    };
+  }, [onDone]);
+
+  const leaving = target !== null;
+
   return (
     <motion.div
-      initial={{ opacity: 1 }}
-      exit={{ opacity: 0, scale: 1.05 }}
-      transition={{ duration: 0.4, ease: "easeInOut" }}
-      className="fixed inset-0 z-50 bg-zinc-950 flex flex-col items-center justify-center px-6 overflow-hidden"
+      initial={{ clipPath: "inset(0px 0px 0px 0px round 0px)", opacity: 1 }}
+      animate={
+        leaving ? (still ? { opacity: 0 } : { clipPath: target, opacity: [1, 1, 0] }) : undefined
+      }
+      transition={{
+        clipPath: { duration: 0.42, ease: [0.65, 0, 0.2, 1] },
+        opacity: { duration: LEAVE / 1000, times: still ? undefined : [0, 0.76, 1] },
+      }}
+      className="fixed inset-0 z-50 bg-hero hero-glow text-white"
     >
-      {/* Ambient Gradient Orbs */}
       <motion.div
-        initial={{ opacity: 0, scale: 0.7 }}
-        animate={{ opacity: 0.45, scale: 1.15 }}
-        transition={{ duration: 1.4, ease: "easeOut" }}
-        className="absolute -top-10 w-80 h-80 rounded-full bg-emerald-500/20 blur-3xl pointer-events-none"
-      />
-      <motion.div
-        initial={{ opacity: 0, scale: 0.7 }}
-        animate={{ opacity: 0.3, scale: 1.1 }}
-        transition={{ duration: 1.6, delay: 0.15, ease: "easeOut" }}
-        className="absolute bottom-16 w-72 h-72 rounded-full bg-teal-500/15 blur-3xl pointer-events-none"
-      />
-
-      {/* Center Emblem with Halo Ring */}
-      <motion.div
-        initial={{ opacity: 0, scale: 0.6, y: 16 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ type: "spring", stiffness: 260, damping: 20 }}
-        className="relative mb-7 flex items-center justify-center"
+        animate={{ opacity: leaving ? 0 : 1 }}
+        transition={{ duration: 0.15 }}
+        className="h-full flex flex-col items-center justify-center gap-7 px-6"
       >
-        <motion.div
-          animate={{ rotate: 360 }}
-          transition={{ repeat: Infinity, duration: 6, ease: "linear" }}
-          className="absolute -inset-2 rounded-3xl bg-gradient-to-tr from-emerald-400/40 via-transparent to-teal-300/40 blur-[1px]"
-        />
-        <div className="relative w-20 h-20 rounded-3xl bg-zinc-900 border border-emerald-500/30 flex items-center justify-center shadow-2xl shadow-emerald-500/20">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center shadow-inner">
-            <Wallet size={28} className="text-zinc-950" strokeWidth={2.4} />
-          </div>
-        </div>
-      </motion.div>
-
-      {/* Welcome Badge + Title */}
-      <motion.div
-        initial={{ opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, delay: 0.18, ease: "easeOut" }}
-        className="text-center space-y-2.5 relative z-10"
-      >
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-bold uppercase tracking-widest text-emerald-300">
-          <Sparkles size={11} />
-          <span>Smart Expense Management</span>
-        </div>
-
-        <div className="space-y-0.5 pt-1">
-          <p className="text-sm font-medium text-zinc-400">Welcome to</p>
-          <h1 className="text-3xl font-extrabold tracking-tight">
-            <span className="text-white">Chandru&apos;s </span>
-            <span className="bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-300 bg-clip-text text-transparent">
-              Wallet
-            </span>
-          </h1>
-        </div>
-      </motion.div>
-
-      {/* Staggered Feature Pills */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, delay: 0.4, ease: "easeOut" }}
-        className="mt-6 flex items-center gap-2 relative z-10"
-      >
-        {PILLS.map((label) => (
-          <span
-            key={label}
-            className="px-2.5 py-1 rounded-full bg-zinc-900/90 border border-zinc-800 text-[11px] font-medium text-zinc-300"
+        <svg viewBox="0 0 160 170" className="w-40 overflow-visible" aria-hidden="true">
+          {/* back of the wallet */}
+          <rect x="20" y="66" width="120" height="60" rx="16" fill="#07423f" />
+          {COINS.map((c) => (
+            <motion.g
+              key={c.x}
+              initial={still ? { y: 78, opacity: 1 } : { y: -90, opacity: 0 }}
+              animate={{ y: 78, opacity: 1 }}
+              transition={
+                still
+                  ? { duration: 0 }
+                  : {
+                      y: { delay: c.delay, duration: 0.42, ease: [0.5, 0, 0.9, 0.6] },
+                      opacity: { delay: c.delay, duration: 0.08 },
+                    }
+              }
+            >
+              <circle cx={c.x} cy="30" r="21" fill="#ffb088" />
+              <circle cx={c.x} cy="30" r="16" fill="none" stroke="#e8784a" strokeWidth="1.5" />
+              <text x={c.x} y="37" textAnchor="middle" fontSize="20" fontWeight="800" fill="#7a3414">
+                ₹
+              </text>
+            </motion.g>
+          ))}
+          {/* front of the wallet, nudged by each coin */}
+          <motion.g
+            animate={still ? undefined : { y: [0, 0, 4, 0, 4, 0, 4, 0] }}
+            transition={{ duration: 1.5, times: [0, 0.36, 0.41, 0.52, 0.64, 0.75, 0.87, 1] }}
           >
-            {label}
-          </span>
-        ))}
-      </motion.div>
+            <rect x="10" y="84" width="140" height="82" rx="20" fill="#ffffff" />
+            <path d="M150 108h-30a17 17 0 0 0 0 34h30z" fill="#ffe1d2" />
+            <circle cx="122" cy="125" r="6" fill="#0a5f5b" />
+          </motion.g>
+        </svg>
 
-      {/* Smooth 2s Glowing Progress Bar */}
-      <div className="mt-9 w-44 h-1 bg-zinc-900 border border-zinc-800/80 rounded-full overflow-hidden relative z-10">
-        <motion.div
-          initial={{ width: "0%" }}
-          animate={{ width: "100%" }}
-          transition={{ duration: 1.85, ease: "easeInOut" }}
-          className="h-full bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-300 rounded-full shadow-[0_0_12px_rgba(16,185,129,0.6)]"
-        />
-      </div>
+        <motion.h1
+          initial={still ? false : { y: 12, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ duration: 0.5, ease: "easeOut" }}
+          className="text-3xl font-extrabold tracking-tight text-center"
+        >
+          Chandru&apos;s Wallet
+        </motion.h1>
+      </motion.div>
     </motion.div>
   );
 }

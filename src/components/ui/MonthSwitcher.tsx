@@ -16,7 +16,7 @@ export function MonthSwitcher({ months, value, onChange }: MonthSwitcherProps) {
       onClick={() => onChange(months[index + step])}
       disabled={!months[index + step]}
       aria-label={label}
-      className="btn-tap w-11 h-11 flex items-center justify-center text-zinc-300 disabled:opacity-25"
+      className="btn-tap w-11 h-11 flex items-center justify-center text-soft disabled:opacity-25"
     >
       <Icon size={20} />
     </button>
@@ -24,7 +24,7 @@ export function MonthSwitcher({ months, value, onChange }: MonthSwitcherProps) {
   return (
     <div className="surface-card flex items-center justify-between">
       {arrow(-1, "Previous month", ChevronLeft)}
-      <span aria-live="polite" className="text-sm font-bold text-white">
+      <span aria-live="polite" className="text-sm font-bold text-ink">
         {monthLabel(value, true)}
       </span>
       {arrow(1, "Next month", ChevronRight)}

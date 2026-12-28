@@ -36,7 +36,7 @@ export function Sheet({ open, title, onClose, children }: SheetProps) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="absolute inset-0 bg-black/70"
+            className="absolute inset-0 bg-black/50"
           />
           <motion.div
             role="dialog"
@@ -46,17 +46,17 @@ export function Sheet({ open, title, onClose, children }: SheetProps) {
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 40, opacity: 0 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
-            className="relative w-full max-w-md max-h-[92vh] overflow-y-auto bg-zinc-900 border border-zinc-800 rounded-t-3xl sm:rounded-2xl pb-safe"
+            className="relative w-full max-w-md max-h-[92vh] overflow-y-auto bg-card rounded-t-3xl sm:rounded-2xl pb-safe"
           >
             <div className="p-5 space-y-4">
               <div className="flex items-center justify-between">
-                <h2 className="text-lg font-bold text-white">{title}</h2>
+                <h2 className="text-xl font-bold text-ink">{title}</h2>
                 <button
                   onClick={onClose}
                   aria-label="Close"
-                  className="btn-tap w-9 h-9 -mr-1 rounded-full bg-zinc-800 flex items-center justify-center"
+                  className="btn-tap w-9 h-9 -mr-1 rounded-full bg-raised flex items-center justify-center"
                 >
-                  <X size={16} className="text-zinc-300" />
+                  <X size={16} className="text-soft" />
                 </button>
               </div>
               {children}

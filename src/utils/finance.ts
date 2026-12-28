@@ -63,7 +63,7 @@ export function applyIncome(
   date: string = isoDateString(new Date())
 ): WalletState {
   if (!(amount > 0)) return state;
-  const allocation = allocate(amount, state.autoSavePercent / 100);
+  const allocation = allocate(amount, 0); // savings only move when the user moves them
   return {
     ...state,
     buckets: addBuckets(state.buckets, allocation, 1),
@@ -131,7 +131,7 @@ export function applyVaultMove(
   };
 }
 
-/** Entries saved before allocations were recorded fall back to today's auto-save share. */
+/** Entries saved before allocations were recorded fall back to the old auto-save share. */
 function allocationOf(state: WalletState, tx: Transaction): Buckets {
   return tx.allocation ?? allocate(tx.amount, state.autoSavePercent / 100);
 }
@@ -286,28 +286,41 @@ export function getCurrentMonth(state: WalletState, now: Date = new Date()): Mon
 // ------------------------------------------------------ daily budget and target
 
 export interface Budget {
-  target: number;
-  protectedAmount: number; // savings, plus whatever the balance must hold back for the target
-  held: number; // the part of protectedAmount held back from the balance
-  shortfall: number; // how far below the target savings are
-  billsDue: number; // bills still to come this month
+  billsDue: number; // bills still to come in the remaining days
   spentToday: number; // by hand; automatic bills are planned, so they don't count
   spendable: number; // for today onwards, before today's spending
-  remainingDays: number; // in this month, including today
+  remainingDays: number; // the balance has to last, including today
   dailyLimit: number;
-  status: "none" | "safe" | "tight" | "short";
+}
+
+/** Plans for the balance to last `days` days, today included. 0 goes back to month end. */
+export function setBudgetDays(state: WalletState, days: number, now: Date = new Date()): WalletState {
+  const n = Math.min(365, Math.floor(days) || 0);
+  const last = new Date(now.getFullYear(), now.getMonth(), now.getDate() + n - 1);
+  return { ...state, budgetUntil: n > 0 ? isoDateString(last) : undefined };
+}
+
+/** Days left in the user's own plan, or null when there is none or it has ended. */
+export function getPlannedDays(state: WalletState, now: Date = new Date()): number | null {
+  if (!state.budgetUntil) return null;
+  const [y, m, d] = state.budgetUntil.split("-").map(Number);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = Math.round((new Date(y, m - 1, d).getTime() - today.getTime()) / 86400000) + 1;
+  return days >= 1 ? days : null;
+}
+
+function getBudgetDays(state: WalletState, now: Date): number {
+  return getPlannedDays(state, now) ?? getRemainingDaysInMonth(now);
 }
 
 /**
- * Savings are never offered for spending. The balance first keeps enough for this
- * month's remaining bills, then for any gap between savings and the target; the rest
- * is spread over the days left. It is worked out from the balance the day started with,
- * so today's limit stays put while today's spending counts up towards it.
+ * Savings are never offered for spending. The balance first keeps enough for the bills
+ * due in the days it has to last; the rest is spread over those days. It is worked out
+ * from the balance the day started with, so today's limit stays put while today's
+ * spending counts up towards it.
  */
 export function getBudget(state: WalletState, now: Date = new Date()): Budget {
-  const { spend, savings } = state.buckets;
-  const target = Math.max(0, state.minSavingsTarget || 0);
-  const remainingDays = getRemainingDaysInMonth(now);
+  const remainingDays = getBudgetDays(state, now);
   const billsDue = round2(
     state.autoRules
       .filter((r) => r.bucket === "spend")
@@ -317,86 +330,37 @@ export function getBudget(state: WalletState, now: Date = new Date()): Budget {
   const spentToday = sumSpending(
     state.transactions.filter((t) => t.date === today && t.type === "expense" && t.bucket === "spend")
   );
-  const free = Math.max(0, spend + spentToday - billsDue);
-  const held = round2(Math.min(free, Math.max(0, target - savings)));
-  const spendable = round2(free - held);
-  // What the balance really still holds for the target after today's spending
-  const keeping = Math.min(held, Math.max(0, spend - billsDue));
-  const protectedAmount = round2(
-    Math.max(0, Math.min(savings + keeping, totalOf(state.buckets)))
-  );
-  const shortfall = round2(Math.max(0, target - protectedAmount));
-  return {
-    target,
-    protectedAmount,
-    held,
-    shortfall,
-    billsDue,
-    spentToday,
-    spendable,
-    remainingDays,
-    dailyLimit: spendable / remainingDays,
-    status:
-      target === 0
-        ? "none"
-        : shortfall > 0
-        ? "short"
-        : spendable - spentToday < target * 0.1
-        ? "tight"
-        : "safe",
-  };
+  const spendable = round2(Math.max(0, state.buckets.spend + spentToday - billsDue));
+  return { billsDue, spentToday, spendable, remainingDays, dailyLimit: spendable / remainingDays };
 }
 
 /**
- * What can be spent over `days` days, today included. Within this month that is the daily
- * limit times the days; past month end the same money is stretched further, so the
- * total never exceeds what is actually spendable.
+ * Every limit an expense crosses. Shown before it is confirmed and again once it is added;
+ * the expense is always allowed.
  */
-export function getBudgetForDays(budget: Budget, days: number): { total: number; perDay: number } {
-  const n = Math.max(1, Math.floor(days) || 1);
-  const perDay = budget.spendable / Math.max(n, budget.remainingDays);
-  return { total: perDay * n, perDay };
-}
-
-/** Warnings to show before an expense is confirmed. */
 export function getExpenseWarnings(
   state: WalletState,
   amount: number,
   category: string,
   format: (n: number) => string,
   date: string = isoDateString(new Date())
-): { level: "danger" | "caution"; text: string }[] {
+): string[] {
   if (!(amount > 0)) return [];
-  const after = applyExpense(state, amount, category, "");
-  const before = getBudget(state);
-  const next = getBudget(after);
-  const warnings: { level: "danger" | "caution"; text: string }[] = [];
-
-  if (next.shortfall > before.shortfall) {
-    warnings.push({
-      level: "danger",
-      text: `Leaves savings ${format(next.shortfall)} below your ${format(next.target)} target`,
-    });
-  }
-  const balance = totalOf(after.buckets);
-  if (balance < 0) {
-    warnings.push({ level: "danger", text: `Spends ${format(balance)} more than you have` });
-  } else if (after.buckets.spend < 0) {
-    warnings.push({
-      level: "caution",
-      text: `${format(after.buckets.spend)} more than your balance. Withdraw it from savings`,
-    });
+  const warnings: string[] = [];
+  const { spentToday, dailyLimit } = getBudget(state);
+  const overToday = spentToday + amount - dailyLimit;
+  if (date === isoDateString(new Date()) && overToday >= 1) {
+    warnings.push(`${format(overToday)} over today's limit`);
   }
   const limit = getCategoryLimits(state).find((l) => l.category === category);
   if (limit && date.startsWith(monthKey(new Date())) && limit.spent + amount > limit.limit) {
-    warnings.push({
-      level: "caution",
-      text: `Goes ${format(limit.spent + amount - limit.limit)} over this category's budget`,
-    });
+    warnings.push(`${format(limit.spent + amount - limit.limit)} over this category's budget`);
   }
-  const overToday = before.spentToday + amount - before.dailyLimit;
-  if (warnings.length === 0 && date === isoDateString(new Date()) && overToday >= 1) {
-    warnings.push({ level: "caution", text: `Goes ${format(overToday)} over today's limit` });
+  const { buckets } = applyExpense(state, amount, category, "");
+  if (totalOf(buckets) < 0) {
+    warnings.push(`${format(totalOf(buckets))} more than you have`);
+  } else if (buckets.spend < 0) {
+    warnings.push(`${format(buckets.spend)} has to come from your savings`);
   }
   return warnings;
 }
