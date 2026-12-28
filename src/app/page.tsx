@@ -2,16 +2,18 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence } from "framer-motion";
-import { Settings } from "lucide-react";
+import { ArrowLeft, Settings } from "lucide-react";
 import { useWalletStore } from "@/hooks/useWalletStore";
 import { BottomNav, Brand, Sidebar, Tab, TAB_TITLES } from "@/components/layout/Navigation";
 import { AutoDeductToast } from "@/components/ui/AutoDeductToast";
+import { UndoBar } from "@/components/ui/UndoBar";
 import { SplashScreen } from "@/components/ui/SplashScreen";
 import { HomeTab } from "@/components/home/HomeTab";
-import { ActivityTab } from "@/components/transactions/ActivityTab";
+import { TransactionsTab } from "@/components/transactions/TransactionsTab";
 import { SheetRequest, TransactionSheet } from "@/components/transactions/TransactionSheet";
-import { ReportsTab } from "@/components/reports/ReportsTab";
-import { PlanTab } from "@/components/plan/PlanTab";
+import { StatsTab } from "@/components/stats/StatsTab";
+import { BudgetTab } from "@/components/budget/BudgetTab";
+import { SavingsTab } from "@/components/savings/SavingsTab";
 import { SettingsTab } from "@/components/settings/SettingsTab";
 import { Transaction } from "@/types";
 
@@ -43,7 +45,7 @@ export default function Page() {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 lg:pl-60">
+    <div className="app-glow min-h-screen lg:pl-60">
       <AnimatePresence>{showSplash && <SplashScreen />}</AnimatePresence>
       <AutoDeductToast
         summaries={showSplash ? [] : wallet.autoDeductSummaries}
@@ -52,12 +54,25 @@ export default function Page() {
 
       <Sidebar activeTab={tab} onTabChange={openTab} onAdd={add} />
 
-      <header className="lg:hidden pt-safe sticky top-0 z-30 bg-zinc-950/95 backdrop-blur border-b border-zinc-800">
+      <header className="lg:hidden pt-safe sticky top-0 z-30 bg-zinc-950/70 backdrop-blur-xl">
         <div className="max-w-xl mx-auto h-14 px-4 flex items-center justify-between gap-2">
           {tab === "home" ? (
             <Brand />
           ) : (
-            <h1 className="text-lg font-bold text-white">{TAB_TITLES[tab]}</h1>
+            <div className="flex items-center gap-1 min-w-0">
+              {(tab === "savings" || tab === "settings") && (
+                <button
+                  onClick={() => openTab("home")}
+                  aria-label="Back to Home"
+                  className="btn-tap w-10 h-10 -ml-2.5 flex items-center justify-center text-zinc-300"
+                >
+                  <ArrowLeft size={20} />
+                </button>
+              )}
+              <h1 className="text-xl font-extrabold tracking-tight text-white">
+                {TAB_TITLES[tab]}
+              </h1>
+            </div>
           )}
           <button
             onClick={() => openTab("settings")}
@@ -72,28 +87,34 @@ export default function Page() {
       </header>
 
       <main className="max-w-xl lg:max-w-5xl mx-auto px-4 lg:px-8 pt-4 lg:pt-8 pb-28 lg:pb-10">
-        <h1 className="hidden lg:block text-2xl font-bold text-white mb-6">{TAB_TITLES[tab]}</h1>
+        <h1 className="hidden lg:block text-2xl font-extrabold tracking-tight text-white mb-6">{TAB_TITLES[tab]}</h1>
         {tab === "home" && (
           <HomeTab
             state={state}
             onSelect={edit}
             onAddIncome={() => setSheet({ kind: "income" })}
-            onOpenActivity={() => openTab("activity")}
-            onOpenPlan={() => openTab("plan")}
+            onQuickAdd={(e) => wallet.addExpense(e.amount, e.category, e.note)}
+            onOpen={openTab}
           />
         )}
-        {tab === "activity" && <ActivityTab transactions={state.transactions} onSelect={edit} />}
-        {tab === "reports" && <ReportsTab state={state} />}
-        {tab === "plan" && (
-          <PlanTab
+        {tab === "transactions" && <TransactionsTab state={state} onSelect={edit} />}
+        {tab === "stats" && <StatsTab state={state} />}
+        {tab === "budget" && (
+          <BudgetTab
             state={state}
-            onUpdateTarget={wallet.updateMinSavingsTarget}
-            onUpdateSplit={wallet.updateBucketSplit}
-            onRebalance={wallet.rebalanceBuckets}
+            onSetLimit={wallet.setCategoryLimit}
             onAddRule={wallet.addAutoRule}
             onUpdateRule={wallet.updateAutoRule}
             onDeleteRule={wallet.deleteAutoRule}
-            onSetLimit={wallet.setCategoryLimit}
+          />
+        )}
+        {tab === "savings" && (
+          <SavingsTab
+            state={state}
+            onMove={(direction) => setSheet({ kind: "transfer", direction })}
+            onUpdateTarget={wallet.updateMinSavingsTarget}
+            onUpdateAutoSave={wallet.updateAutoSave}
+            onSelect={edit}
           />
         )}
         {tab === "settings" && (
@@ -108,6 +129,8 @@ export default function Page() {
       </main>
 
       <BottomNav activeTab={tab} onTabChange={openTab} onAdd={add} />
+
+      <UndoBar notice={wallet.undoNotice} onUndo={wallet.undo} onDismiss={wallet.dismissUndo} />
 
       <TransactionSheet
         state={state}

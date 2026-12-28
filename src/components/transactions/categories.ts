@@ -1,61 +1,59 @@
 import {
   ArrowDownLeft,
-  ArrowUpRight,
   Bike,
+  CircleEllipsis,
   Clapperboard,
   Coffee,
   Fuel,
   HeartPulse,
-  Lock,
+  PiggyBank,
   Receipt,
-  Shield,
   ShoppingBag,
   ShoppingCart,
   Utensils,
-  Zap,
 } from "lucide-react";
 import { Transaction } from "@/types";
-import { isInternalTransfer } from "@/utils/finance";
+import { VAULT_WITHDRAWAL, isInternalTransfer } from "@/utils/finance";
 
 export const JUNK_FOOD = "Food Delivery / Junk"; // name used in saved data
 
-export const EXPENSE_CATEGORIES = [
-  "Food",
-  "Tea/Coffee",
-  "Transport",
-  "Groceries",
-  JUNK_FOOD,
-  "Bills",
-  "Shopping",
-  "Entertainment",
-  "Healthcare",
-  "Other",
-];
-
-export const INCOME_CATEGORIES = ["Salary", "Stipend", "Freelance", "Bonus", "Other"];
-
-const ICONS: Record<string, typeof Coffee> = {
-  Food: Utensils,
-  "Tea/Coffee": Coffee,
-  Transport: Fuel,
-  Groceries: ShoppingCart,
-  [JUNK_FOOD]: Bike,
-  Bills: Receipt,
-  Shopping: ShoppingBag,
-  Entertainment: Clapperboard,
-  Healthcare: HeartPulse,
+// A category keeps its colour everywhere, whatever its rank
+const CATEGORIES: Record<string, { Icon: typeof Coffee; color: string }> = {
+  Food: { Icon: Utensils, color: "#e76624" },
+  "Tea/Coffee": { Icon: Coffee, color: "#00a888" },
+  Transport: { Icon: Fuel, color: "#338ced" },
+  Groceries: { Icon: ShoppingCart, color: "#0aac23" },
+  [JUNK_FOOD]: { Icon: Bike, color: "#eb6263" },
+  Bills: { Icon: Receipt, color: "#d28e05" },
+  Shopping: { Icon: ShoppingBag, color: "#e24d8b" },
+  Entertainment: { Icon: Clapperboard, color: "#9887ef" },
+  Healthcare: { Icon: HeartPulse, color: "#d4d4d8" },
+  Other: { Icon: CircleEllipsis, color: "#8b8b94" },
 };
 
-export function shortCategory(category: string): string {
-  if (category === JUNK_FOOD) return "Junk food";
-  if (category === "Self-Tax Penalty") return "Self-tax";
-  return category;
+export const EXPENSE_CATEGORIES = Object.keys(CATEGORIES);
+export const INCOME_CATEGORIES = ["Salary", "Stipend", "Freelance", "Bonus", "Other"];
+
+const INCOME = { Icon: ArrowDownLeft, color: "#34d399" };
+const SAVINGS = { Icon: PiggyBank, color: "#a78bfa" };
+
+export function categoryStyle(category: string) {
+  return CATEGORIES[category] ?? CATEGORIES.Other;
 }
 
-export function transactionIcon(tx: Transaction): typeof Coffee {
-  if (tx.type === "self-tax") return Shield;
-  if (isInternalTransfer(tx)) return Lock;
-  if (tx.amount > 0) return ArrowDownLeft;
-  if (tx.type === "auto") return Zap;
-  return ICONS[tx.category] ?? ArrowUpRight;
+export function transactionStyle(tx: Transaction) {
+  if (isInternalTransfer(tx)) return SAVINGS;
+  return tx.amount > 0 ? INCOME : categoryStyle(tx.category);
+}
+
+export function shortCategory(category: string): string {
+  return category === JUNK_FOOD ? "Junk food" : category;
+}
+
+export function transactionTitle(tx: Transaction): string {
+  if (tx.type === "self-tax") return "Self-tax to savings";
+  if (isInternalTransfer(tx)) {
+    return tx.category === VAULT_WITHDRAWAL ? "From savings" : "To savings";
+  }
+  return shortCategory(tx.note || tx.category);
 }

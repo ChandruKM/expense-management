@@ -1,4 +1,4 @@
-import { WalletState, BUCKET_LABELS, BucketKey } from "@/types";
+import { WalletState } from "@/types";
 import { isoDateString } from "@/utils/currency";
 
 function formatRs(amount: number): string {
@@ -109,37 +109,30 @@ export function exportWalletPDF(state: WalletState): void {
   };
 
   const today = isoDateString(new Date());
-  const netWorth = state.buckets.needs + state.buckets.spend + state.buckets.savings;
+  const netWorth = state.buckets.spend + state.buckets.savings;
 
   // Header
-  addLine("FlowWallet - Financial Statement", 48, 18, true, 22);
+  addLine("Chandru's Wallet - Financial Statement", 48, 18, true, 22);
   addLine(`Generated: ${today}   |   Currency: INR`, 48, 10, false, 24);
 
   // Summary
-  addLine("BUCKET SUMMARY", 48, 11, true, 18);
-  addLine(`Net Balance: ${formatRs(netWorth)}`, 48, 11, true, 18);
-  (["needs", "spend", "savings"] as BucketKey[]).forEach((k) => {
-    addLine(
-      `${BUCKET_LABELS[k]} (${state.bucketSplit[k]}%): ${formatRs(state.buckets[k])}`,
-      56,
-      10,
-      false,
-      15
-    );
-  });
+  addLine("SUMMARY", 48, 11, true, 18);
+  addLine(`Total Balance: ${formatRs(netWorth)}`, 48, 11, true, 18);
+  addLine(`Balance: ${formatRs(state.buckets.spend)}`, 56, 10, false, 15);
+  addLine(`Savings: ${formatRs(state.buckets.savings)}`, 56, 10, false, 15);
 
   y -= 10;
 
   // Auto-Rules
-  addLine("ACTIVE AUTO-DEDUCT RULES", 48, 11, true, 18);
+  addLine("REGULAR BILLS", 48, 11, true, 18);
   const activeRules = state.autoRules.filter((r) => r.enabled);
   if (activeRules.length === 0) {
-    addLine("No active auto-deduct rules.", 56, 10, false, 15);
+    addLine("No regular bills.", 56, 10, false, 15);
   } else {
     activeRules.forEach((r) => {
       const freq = r.frequency === "monthly" ? `Monthly (Day ${r.dayOfMonth})` : "Daily";
       addLine(
-        `- ${r.name}: ${formatRs(r.amount)} | ${freq} | ${BUCKET_LABELS[r.bucket]}`,
+        `- ${r.name}: ${formatRs(r.amount)} | ${freq}`,
         56,
         10,
         false,
@@ -178,7 +171,7 @@ export function exportWalletPDF(state: WalletState): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `flowwallet-statement-${today}.pdf`;
+  a.download = `wallet-statement-${today}.pdf`;
   a.click();
   URL.revokeObjectURL(url);
 }

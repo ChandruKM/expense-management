@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Chandru's Wallet - Smart Expense Management",
     short_name: "Chandru's Wallet",
-    description: "Smart Expense Management & Auto-Expense Deducter for iOS",
+    description: "Track expenses, budgets, bills and savings",
     start_url: "/",
     display: "standalone",
     orientation: "portrait",

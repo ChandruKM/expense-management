@@ -7,6 +7,8 @@ import { formatINR } from "@/utils/currency";
 import { getCategoryLimits, getMonthlyHistory } from "@/utils/finance";
 import { Sheet } from "@/components/ui/Sheet";
 import { EXPENSE_CATEGORIES, shortCategory } from "@/components/transactions/categories";
+import { CategoryIcon } from "@/components/transactions/CategoryIcon";
+import { CategoryPicker } from "@/components/transactions/CategoryPicker";
 
 interface CategoryLimitsProps {
   state: WalletState;
@@ -35,14 +37,14 @@ export function CategoryLimits({ state, onSetLimit }: CategoryLimitsProps) {
   return (
     <section className="surface-card overflow-hidden">
       <div className="flex items-center justify-between px-5 pt-5 pb-3">
-        <h2 className="text-sm font-bold text-white">Monthly limits</h2>
+        <h2 className="text-sm font-bold text-white">Category budgets</h2>
         {available.length > 0 && (
           <button
             onClick={() => openSheet()}
             className="btn-tap flex items-center gap-1 text-xs font-semibold text-emerald-400"
           >
             <Plus size={14} />
-            Add limit
+            Add budget
           </button>
         )}
       </div>
@@ -61,8 +63,10 @@ export function CategoryLimits({ state, onSetLimit }: CategoryLimitsProps) {
               <button
                 key={l.category}
                 onClick={() => openSheet(l)}
-                className="w-full px-5 py-3.5 text-left space-y-2 transition-colors hover:bg-zinc-800/40"
+                className="w-full px-5 py-3.5 flex items-center gap-3 text-left transition-colors hover:bg-zinc-800/40"
               >
+                <CategoryIcon category={l.category} />
+                <span className="flex-1 min-w-0 space-y-2">
                 <span className="flex items-center justify-between gap-2 text-sm">
                   <span className="font-medium text-white">{shortCategory(l.category)}</span>
                   <span
@@ -84,6 +88,7 @@ export function CategoryLimits({ state, onSetLimit }: CategoryLimitsProps) {
                 <span className="block text-xs text-zinc-400 tabular-nums">
                   {formatINR(l.spent)} of {formatINR(l.limit)}
                 </span>
+                </span>
               </button>
             );
           })}
@@ -92,7 +97,7 @@ export function CategoryLimits({ state, onSetLimit }: CategoryLimitsProps) {
 
       <Sheet
         open={open}
-        title={editing ? `${shortCategory(category)} limit` : "Add monthly limit"}
+        title={editing ? `${shortCategory(category)} budget` : "Add category budget"}
         onClose={() => setOpen(false)}
       >
         <form
@@ -105,23 +110,7 @@ export function CategoryLimits({ state, onSetLimit }: CategoryLimitsProps) {
           }}
         >
           {!editing && (
-            <div className="flex flex-wrap gap-2">
-              {available.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  aria-pressed={category === c}
-                  onClick={() => setCategory(c)}
-                  className={`btn-tap px-3 py-2 rounded-xl text-xs font-medium border transition-colors ${
-                    category === c
-                      ? "bg-emerald-500/15 border-emerald-500/50 text-emerald-300"
-                      : "border-zinc-800 text-zinc-300"
-                  }`}
-                >
-                  {shortCategory(c)}
-                </button>
-              ))}
-            </div>
+            <CategoryPicker categories={available} value={category} onChange={setCategory} />
           )}
           <input
             type="number"
@@ -130,8 +119,8 @@ export function CategoryLimits({ state, onSetLimit }: CategoryLimitsProps) {
             min={0}
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            placeholder="₹ Limit per month"
-            aria-label="Limit per month"
+            placeholder="₹ Budget per month"
+            aria-label="Budget per month"
             className="field tabular-nums"
           />
           {lastSpent > 0 && (
@@ -142,9 +131,9 @@ export function CategoryLimits({ state, onSetLimit }: CategoryLimitsProps) {
           <button
             type="submit"
             disabled={value <= 0}
-            className="btn-tap w-full h-12 rounded-xl bg-emerald-500 disabled:opacity-40 text-zinc-950 text-sm font-bold"
+            className="btn-tap w-full h-12 rounded-xl btn-primary disabled:opacity-40 text-sm"
           >
-            Save limit
+            Save budget
           </button>
           {editing && (
             <button
@@ -155,7 +144,7 @@ export function CategoryLimits({ state, onSetLimit }: CategoryLimitsProps) {
               }}
               className="btn-tap w-full h-11 text-sm font-semibold text-red-400"
             >
-              Remove limit
+              Remove budget
             </button>
           )}
         </form>

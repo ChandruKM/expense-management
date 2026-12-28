@@ -3,7 +3,7 @@
 import { motion } from "framer-motion";
 import { Wallet, Sparkles } from "lucide-react";
 
-const PILLS = ["Auto-Split", "Auto-Deduct", "60d Forecast"];
+const PILLS = ["Track", "Budget", "Save"];
 
 export function SplashScreen() {
   return (

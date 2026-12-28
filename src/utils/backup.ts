@@ -1,36 +1,31 @@
 import type { WalletState } from "@/types";
+import { migrateWallet } from "./migrate";
 
-const BUCKETS = ["needs", "spend", "savings"];
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-function hasBuckets(value: unknown): boolean {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    BUCKETS.every((k) => Number.isFinite((value as Record<string, unknown>)[k]))
-  );
-}
-
-/** Reads a backup file, or returns null if it isn't a usable wallet backup. */
-export function parseBackup(json: string): Partial<WalletState> | null {
+/** Reads a backup file from this or the older version, or returns null if it isn't one. */
+export function parseBackup(json: string): WalletState | null {
   try {
     const data = JSON.parse(json);
+    const { spend, savings, needs = 0 } = data.buckets;
     const valid =
-      hasBuckets(data?.buckets) &&
-      hasBuckets(data.bucketSplit) &&
+      [spend, savings, needs].every(Number.isFinite) &&
       Array.isArray(data.autoRules) &&
+      data.autoRules.every(
+        (r: Record<string, unknown>) => typeof r.name === "string" && Number.isFinite(r.amount)
+      ) &&
       Array.isArray(data.transactions) &&
-      /^\d{4}-\d{2}-\d{2}$/.test(data.lastCheckedDate) &&
+      DATE.test(data.lastCheckedDate) &&
       data.transactions.every(
         (t: Record<string, unknown>) =>
-          t &&
           typeof t.id === "string" &&
           typeof t.category === "string" &&
           typeof t.note === "string" &&
-          BUCKETS.includes(t.bucket as string) &&
+          ["needs", "spend", "savings"].includes(t.bucket as string) &&
           Number.isFinite(t.amount) &&
-          /^\d{4}-\d{2}-\d{2}$/.test(String(t.date))
+          DATE.test(String(t.date))
       );
-    return valid ? data : null;
+    return valid ? migrateWallet(data) : null;
   } catch {
     return null;
   }

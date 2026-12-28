@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { AlertTriangle, Trash2 } from "lucide-react";
-import { BucketKey, Transaction, WalletState } from "@/types";
+import { Transaction, WalletState } from "@/types";
 import { dayLabel, formatINR, isoDateString } from "@/utils/currency";
 import {
   TransactionChanges,
@@ -12,14 +12,16 @@ import {
 } from "@/utils/finance";
 import { Segmented } from "@/components/ui/Segmented";
 import { Sheet } from "@/components/ui/Sheet";
-import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, shortCategory } from "./categories";
+import { CategoryPicker } from "./CategoryPicker";
+import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, transactionTitle } from "./categories";
 import { VoiceButton } from "./VoiceButton";
 
 export type EntryKind = "expense" | "income" | "transfer";
-export type SheetRequest = { kind: EntryKind } | { edit: Transaction };
+export type Direction = "deposit" | "withdraw";
+export type SheetRequest = { kind: EntryKind; direction?: Direction } | { edit: Transaction };
 
 export interface TransactionActions {
-  onAddExpense: (a: number, category: string, note: string, bucket: BucketKey, date: string) => void;
+  onAddExpense: (a: number, category: string, note: string, date: string) => void;
   onAddIncome: (a: number, category: string, note: string, date: string) => void;
   onDeposit: (amount: number) => void;
   onWithdraw: (amount: number) => void;
@@ -36,13 +38,7 @@ interface TransactionSheetProps extends TransactionActions {
 const KINDS = [
   { id: "expense", label: "Expense" },
   { id: "income", label: "Income" },
-  { id: "transfer", label: "Vault" },
-] as const;
-
-const POCKETS = [
-  { id: "spend", label: "Spend" },
-  { id: "needs", label: "Needs" },
-  { id: "savings", label: "Vault" },
+  { id: "transfer", label: "Savings" },
 ] as const;
 
 const DIRECTIONS = [
@@ -55,7 +51,7 @@ export function TransactionSheet({ request, onClose, ...rest }: TransactionSheet
   const title = !editing
     ? "Add transaction"
     : isInternalTransfer(editing)
-    ? "Transfer"
+    ? "Savings transfer"
     : editing.amount > 0
     ? "Edit income"
     : "Edit expense";
@@ -72,6 +68,7 @@ export function TransactionSheet({ request, onClose, ...rest }: TransactionSheet
             initialKind={
               "kind" in request ? request.kind : request.edit.amount > 0 ? "income" : "expense"
             }
+            initialDirection={("direction" in request && request.direction) || "deposit"}
             onClose={onClose}
           />
         ))}
@@ -109,12 +106,12 @@ function TransferDetails({
       <div>
         <div className="text-3xl font-bold text-white tabular-nums">{formatINR(tx.amount)}</div>
         <div className="text-sm text-zinc-400 mt-1">
-          {tx.note} · {dayLabel(tx.date)}
+          {transactionTitle(tx)} · {dayLabel(tx.date)}
         </div>
       </div>
       <p className="text-xs text-zinc-400">
-        Transfers move money between your pockets and don&apos;t count as spending. Deleting this one
-        moves the money back.
+        This moved money between your balance and savings, so it isn&apos;t counted as spending.
+        Deleting it moves the money back.
       </p>
       <DeleteButton
         onDelete={() => {
@@ -130,6 +127,7 @@ interface EntryFormProps extends TransactionActions {
   state: WalletState;
   editing: Transaction | null;
   initialKind: EntryKind;
+  initialDirection: Direction;
   onClose: () => void;
 }
 
@@ -137,6 +135,7 @@ function EntryForm({
   state,
   editing,
   initialKind,
+  initialDirection,
   onClose,
   onAddExpense,
   onAddIncome,
@@ -156,8 +155,7 @@ function EntryForm({
   );
   const [note, setNote] = useState(editing && editing.note !== editing.category ? editing.note : "");
   const [date, setDate] = useState(editing?.date ?? today);
-  const [bucket, setBucket] = useState<BucketKey>(editing?.bucket ?? "spend");
-  const [direction, setDirection] = useState<"deposit" | "withdraw">("deposit");
+  const [direction, setDirection] = useState<Direction>(initialDirection);
 
   const value = Math.round((parseFloat(amount) || 0) * 100) / 100;
   const income = kind === "income";
@@ -172,15 +170,15 @@ function EntryForm({
   // When editing, judge the new amount against the wallet without the old entry
   const base = editing ? removeTransaction(state, editing.id) : state;
   const warnings =
-    kind === "expense" ? getExpenseWarnings(base, value, category, bucket, formatINR, date) : [];
+    kind === "expense" ? getExpenseWarnings(base, value, category, formatINR, date) : [];
 
   const submit = () => {
     if (value <= 0 || tooMuch) return;
     // The picker's max can be bypassed by typing; future money isn't in the wallet yet
     const when = date && date <= today ? date : today;
     const text = note.trim() || category;
-    if (editing) onEdit(editing.id, { amount: value, category, note: text, date: when, bucket });
-    else if (kind === "expense") onAddExpense(value, category, text, bucket, when);
+    if (editing) onEdit(editing.id, { amount: value, category, note: text, date: when });
+    else if (kind === "expense") onAddExpense(value, category, text, when);
     else if (kind === "income") onAddIncome(value, category, text, when);
     else if (direction === "deposit") onDeposit(value);
     else onWithdraw(value);
@@ -228,29 +226,33 @@ function EntryForm({
         <>
           <Segmented label="Direction" options={DIRECTIONS} value={direction} onChange={setDirection} />
           <p className={`text-xs tabular-nums ${tooMuch ? "text-amber-300" : "text-zinc-400"}`}>
-            {direction === "deposit" ? "Moves money from Spend into the Vault." : "Moves money from the Vault into Spend."}{" "}
+            {direction === "deposit" ? "Moves money from your balance into savings." : "Moves money from savings back into your balance."}{" "}
             {formatINR(source)} available.
           </p>
         </>
       ) : (
         <>
-          <div className="flex flex-wrap gap-2">
-            {categories.map((c) => (
-              <button
-                key={c}
-                type="button"
-                aria-pressed={category === c}
-                onClick={() => setCategory(c)}
-                className={`btn-tap px-3 py-2 rounded-xl text-xs font-medium border transition-colors ${
-                  category === c
-                    ? "bg-emerald-500/15 border-emerald-500/50 text-emerald-300"
-                    : "border-zinc-800 text-zinc-300"
-                }`}
-              >
-                {shortCategory(c)}
-              </button>
-            ))}
-          </div>
+          {income ? (
+            <div className="flex flex-wrap gap-2">
+              {categories.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  aria-pressed={category === c}
+                  onClick={() => setCategory(c)}
+                  className={`btn-tap px-3.5 py-2.5 rounded-xl text-xs font-medium border transition-colors ${
+                    category === c
+                      ? "border-emerald-400 bg-emerald-400/10 text-white"
+                      : "border-zinc-800 text-zinc-400"
+                  }`}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <CategoryPicker categories={categories} value={category} onChange={setCategory} />
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <label className="space-y-1.5 min-w-0">
@@ -275,18 +277,10 @@ function EntryForm({
             </label>
           </div>
 
-          {income ? (
-            !editing && (
-              <p className="text-xs text-zinc-400">
-                Split {state.bucketSplit.needs}% Needs, {state.bucketSplit.spend}% Spend,{" "}
-                {state.bucketSplit.savings}% Vault.
-              </p>
-            )
-          ) : (
-            <div className="space-y-1.5">
-              <span className="text-xs text-zinc-400">Pay from</span>
-              <Segmented label="Pay from" options={POCKETS} value={bucket} onChange={setBucket} />
-            </div>
+          {income && !editing && state.autoSavePercent > 0 && (
+            <p className="text-xs text-zinc-400">
+              {state.autoSavePercent}% goes straight to savings.
+            </p>
           )}
         </>
       )}
@@ -307,7 +301,7 @@ function EntryForm({
       <button
         type="submit"
         disabled={value <= 0 || tooMuch}
-        className="btn-tap w-full h-12 rounded-xl bg-emerald-500 disabled:opacity-40 text-zinc-950 font-bold text-sm"
+        className="btn-tap w-full h-12 rounded-xl btn-primary disabled:opacity-40 text-sm"
       >
         {editing ? "Save changes" : value > 0 ? `${verb} ${formatINR(value)}` : "Enter an amount"}
       </button>

@@ -94,7 +94,7 @@ export function SettingsTab({
               <div className="flex gap-2">
                 <button
                   onClick={restore}
-                  className="btn-tap flex-1 h-11 rounded-xl bg-emerald-500 text-zinc-950 text-sm font-bold"
+                  className="btn-tap flex-1 h-11 rounded-xl btn-primary text-sm"
                 >
                   Replace
                 </button>

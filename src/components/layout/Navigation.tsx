@@ -1,22 +1,23 @@
 "use client";
 
-import { ArrowLeftRight, BarChart3, Home, Plus, Settings, Target, Wallet } from "lucide-react";
+import { BarChart3, CircleGauge, Home, PiggyBank, Plus, ReceiptText, Settings, Wallet } from "lucide-react";
 
-export type Tab = "home" | "activity" | "reports" | "plan" | "settings";
+export type Tab = "home" | "transactions" | "stats" | "budget" | "savings" | "settings";
 
 export const TAB_TITLES: Record<Tab, string> = {
   home: "Home",
-  activity: "Activity",
-  reports: "Reports",
-  plan: "Plan",
+  transactions: "Transactions",
+  stats: "Stats",
+  budget: "Budget",
+  savings: "Savings",
   settings: "Settings",
 };
 
 const ITEMS = [
   { id: "home", Icon: Home },
-  { id: "activity", Icon: ArrowLeftRight },
-  { id: "reports", Icon: BarChart3 },
-  { id: "plan", Icon: Target },
+  { id: "transactions", Icon: ReceiptText },
+  { id: "stats", Icon: BarChart3 },
+  { id: "budget", Icon: CircleGauge },
 ] as const;
 
 interface NavigationProps {
@@ -28,11 +29,14 @@ interface NavigationProps {
 export function Brand() {
   return (
     <div className="flex items-center gap-2.5 min-w-0">
-      <div className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center flex-shrink-0">
+      <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center flex-shrink-0">
         <Wallet size={16} className="text-zinc-950" strokeWidth={2.4} />
       </div>
-      <span className="text-base font-bold tracking-tight text-white truncate">
-        Chandru&apos;s Wallet
+      <span className="text-lg font-extrabold tracking-tight text-white truncate">
+        Chandru&apos;s{" "}
+        <span className="bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-300 bg-clip-text text-transparent">
+          Wallet
+        </span>
       </span>
     </div>
   );
@@ -65,7 +69,7 @@ export function BottomNav({ activeTab, onTabChange, onAdd }: NavigationProps) {
           <button
             onClick={onAdd}
             aria-label="Add transaction"
-            className="btn-tap w-12 h-12 rounded-2xl bg-emerald-500 text-zinc-950 flex items-center justify-center"
+            className="btn-tap w-12 h-12 rounded-2xl btn-primary shadow-lg shadow-emerald-500/25 flex items-center justify-center"
           >
             <Plus size={24} strokeWidth={2.4} />
           </button>
@@ -96,18 +100,19 @@ export function Sidebar({ activeTab, onTabChange, onAdd }: NavigationProps) {
   };
 
   return (
-    <aside className="hidden lg:flex fixed inset-y-0 left-0 w-60 flex-col gap-1 border-r border-zinc-800 bg-zinc-950 p-4">
+    <aside className="hidden lg:flex fixed inset-y-0 left-0 w-60 flex-col gap-1 border-r border-zinc-800 bg-zinc-950/80 p-4">
       <div className="px-1 pt-1 pb-5">
         <Brand />
       </div>
       <button
         onClick={onAdd}
-        className="btn-tap mb-4 flex items-center justify-center gap-2 h-11 rounded-xl bg-emerald-500 text-zinc-950 text-sm font-bold"
+        className="btn-tap mb-4 flex items-center justify-center gap-2 h-11 rounded-xl btn-primary text-sm"
       >
         <Plus size={18} strokeWidth={2.4} />
         Add transaction
       </button>
       {ITEMS.map(({ id, Icon }) => item(id, Icon))}
+      {item("savings", PiggyBank)}
       <div className="mt-auto">{item("settings", Settings)}</div>
     </aside>
   );

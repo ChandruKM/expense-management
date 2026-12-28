@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Chandru's Wallet - Smart Expense Management",
-  description: "Smart Expense Management & Auto-Expense Deducter",
+  description: "Track expenses, budgets, bills and savings",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",

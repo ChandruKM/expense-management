@@ -39,12 +39,16 @@ body {
   }
 
   .surface-card {
-    @apply bg-zinc-900 border border-zinc-800/80 rounded-2xl;
+    @apply bg-zinc-900/80 border border-zinc-800 rounded-2xl;
   }
 
   .field {
     @apply w-full min-w-0 bg-zinc-950 border border-zinc-800 text-white text-base rounded-xl px-3 py-2.5 outline-none transition-colors placeholder:text-zinc-500 focus:border-emerald-500/70;
     color-scheme: dark;
+  }
+
+  .btn-primary {
+    @apply bg-gradient-to-r from-emerald-400 to-teal-400 text-zinc-950 font-bold;
   }
 
   .btn-tap {
@@ -67,6 +71,12 @@ body {
 .scroll-ios {
   -webkit-overflow-scrolling: touch;
   overflow-y: auto;
+}
+
+/* The splash screen's glow, carried into every page */
+.app-glow {
+  background: radial-gradient(60rem 26rem at 50% -6rem, rgba(16, 185, 129, 0.2), transparent 70%)
+    #09090b no-repeat;
 }
 
 button:focus-visible {

@@ -16,7 +16,7 @@ export function SavingsTarget({ budget, onUpdate }: SavingsTargetProps) {
   return (
     <section className="surface-card p-5 space-y-3">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-bold text-white">Minimum savings target</h2>
+        <h2 className="text-sm font-bold text-white">Savings target</h2>
         <span className="text-sm font-semibold text-white tabular-nums">
           {budget.target > 0 ? formatINR(budget.target) : "Not set"}
         </span>
@@ -24,9 +24,9 @@ export function SavingsTarget({ budget, onUpdate }: SavingsTargetProps) {
       <p className="text-xs text-zinc-400 tabular-nums">
         {budget.target > 0
           ? `${formatINR(budget.protectedAmount)} protected${
-              budget.held > 0 ? `, including ${formatINR(budget.held)} held back from Spend` : ""
+              budget.held > 0 ? `, including ${formatINR(budget.held)} held back from your balance` : ""
             }.`
-          : "The app keeps this much out of your daily limit and warns you before you spend it."}
+          : "The least you always want to keep. You're warned before spending goes below it."}
       </p>
       <form
         className="flex gap-2"
@@ -51,7 +51,7 @@ export function SavingsTarget({ budget, onUpdate }: SavingsTargetProps) {
         <button
           type="submit"
           disabled={!(value >= 0)}
-          className="btn-tap px-5 rounded-xl bg-emerald-500 disabled:opacity-40 text-zinc-950 text-sm font-bold"
+          className="btn-tap px-5 rounded-xl btn-primary disabled:opacity-40 text-sm"
         >
           Save
         </button>
